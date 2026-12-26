@@ -8,7 +8,7 @@ import { kanji, letter, metres, degrees, layerLine } from "./letter.ts";
 import { pack, unpack } from "./code.ts";
 import { sunAltitude } from "./sun.ts";
 import { colourAt, inkOn, luminance, stripOf, VIEW } from "./strip.ts";
-import { Descent, drift, pixelsPerMetre, trueSpeed } from "../ui/descent.ts";
+import { Descent, drift, facing, pixelsPerMetre, trueSpeed } from "../ui/descent.ts";
 import { pitch, scoreOf } from "../sound/score.ts";
 import ja from "../text/ja.json";
 import { SLOTS } from "../text/index.ts";
@@ -317,9 +317,8 @@ describe("空の帯", () => {
 });
 
 describe("落下", () => {
-  it("手を止めると、結晶も雪も傾きも、同じ瞬間に同じ割合で静まる", () => {
+  it("手を止めると、結晶も雪も向きも、同じ瞬間に同じ割合で静まる", () => {
     const d = new Descent();
-    const spin = d.spin;
     for (let i = 0; i < 60; i++) {
       d.step(1 / 60, d.pos + 400);
     }
@@ -328,11 +327,37 @@ describe("落下", () => {
     for (let i = 0; i < 90; i++) {
       d.step(1 / 60, target);
     }
-    const before = { flow: d.flow, sway: d.sway };
+    const before = { flow: d.flow, sway: d.sway, spin: d.spin };
     d.step(1 / 60, target);
     expect(d.v).toBe(0);
-    expect({ flow: d.flow, sway: d.sway }).toEqual(before);
-    expect(Math.abs(d.spin - spin)).toBeLessThan(0.05);
+    expect({ flow: d.flow, sway: d.sway, spin: d.spin }).toEqual(before);
+  });
+  it("結晶は、同じ幅で往復しない。むらのある速さで、一方へ回っていく", () => {
+    // 折り返す点の間隔と幅が、そろっていないこと
+    const turns: Array<number> = [];
+    for (let x = 1; x < 20_000; x++) {
+      const [a, b, c] = [facing(x - 1), facing(x), facing(x + 1)];
+      if ((b - a) * (c - b) < 0) {
+        turns.push(x);
+      }
+    }
+    const gaps = turns.slice(1).map((x, i) => x - turns[i]);
+    const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+    const spread = Math.sqrt(gaps.reduce((a, b) => a + (b - mean) ** 2, 0) / gaps.length);
+    expect(spread / mean).toBeGreaterThan(0.4);
+    expect(facing(20_000) - facing(0)).toBeGreaterThan(10);
+  });
+  it("着くときは、近いほうの決まった向きへ、飛ばずに落ち着く", () => {
+    const d = new Descent();
+    let last = d.spin;
+    for (let i = 0; i < 1400; i++) {
+      d.step(1 / 60, d.pos + 4, Math.min(1, Math.max(0, (i - 900) / 120)), 1);
+      expect(Math.abs(d.spin - last)).toBeLessThan(0.02);
+      last = d.spin;
+    }
+    const sixth = Math.PI / 3;
+    const off = (d.spin - 0.2) / sixth;
+    expect(off).toBeCloseTo(Math.round(off), 9);
   });
   it("まわりの雪の速さは、落ちる速さだけで決まる", () => {
     expect(drift(0)).toBe(0);

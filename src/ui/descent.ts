@@ -1,6 +1,6 @@
 /**
  * 落下。画面で動くものの速さは、ここにある 1 つの速さだけで決まる。
- * 結晶も、まわりの雪も、霧も、傾きも、音も、この速さから計算し、それぞれの勢いは持たせない。
+ * 結晶も、まわりの雪も、霧も、向きも、音も、この速さから計算し、それぞれの勢いは持たせない。
  * だから手を止めると、すべてが同時に、本物の雪の落ちる速さまで静まる。
  */
 import { FALL } from "../core/fate.ts";
@@ -19,6 +19,33 @@ export function drift(v: number): number {
   return 26 * Math.asinh(v / 7);
 }
 
+/** 整数 i ごとに決まる、-1 から 1 のばらばらな値 */
+function scatter(i: number): number {
+  const x = Math.sin(i * 127.1 + 311.7) * 43_758.5453;
+  return (x - Math.floor(x)) * 2 - 1;
+}
+
+/** ばらばらな値を滑らかにつないだもの。どこまで行っても、同じ動きを繰り返さない */
+function wander(x: number): number {
+  const i = Math.floor(x);
+  const f = x - i;
+  const s = f * f * f * (f * (f * 6 - 15) + 10);
+  return scatter(i) * (1 - s) + scatter(i + 1) * s;
+}
+
+/** 着いた結晶の向き */
+const REST = 0.2;
+/** 結晶は六回対称なので、これだけ回ると元の姿に重なる */
+const SIXTH = Math.PI / 3;
+
+/**
+ * 結晶の向き。周期のある往復ではなく、一方へゆっくり回り、その速さがむらに変わる。
+ * @param moved 落ちた動きの量 px。戻れば、向きも同じ道を戻る
+ */
+export function facing(moved: number): number {
+  return REST + moved * 0.00062 + 0.13 * wander(moved / 430 + 5) + 0.05 * wander(moved / 170 + 40);
+}
+
 export class Descent {
   /** いまの位置 px。スクロール位置を、わずかにならしたもの */
   pos = 0;
@@ -26,8 +53,13 @@ export class Descent {
   v = 0;
   /** まわりの雪が流れた量 px */
   flow = 0;
-  /** 揺れの位相。流れた分だけ進む */
+  /** まわりの雪の揺れの位相。流れた分だけ進む */
   sway = 0;
+  /** 結晶が落ちた動きの量 px。着いたら増えない */
+  private moved = 0;
+  private landed = 0;
+  /** 着くときの向き。元の姿に重なる向きのうち、いちばん近いもの */
+  private rest = REST;
 
   /** その場に置く。速さは生まれない */
   place(pos: number): void {
@@ -51,11 +83,18 @@ export class Descent {
     const rate = drift(this.v) * (1 - landed) - drift(snow) * landed;
     this.flow += rate * dt;
     this.sway += Math.abs(rate) * dt * 0.07;
+    this.moved += drift(this.v) * (1 - landed) * dt;
+    // 位置と同じだけならす。スクロールの刻みで、向きがかくつかないように
+    this.landed += (landed - this.landed) * (1 - Math.exp(-dt / EASE));
+    // 着きはじめてから行き先を変えると、向きが飛ぶ
+    if (this.landed < 0.001) {
+      this.rest = REST + Math.round((facing(this.moved) - REST) / SIXTH) * SIXTH;
+    }
   }
 
-  /** 結晶の傾き。速いほど傾き、止まれば戻る */
+  /** 結晶の向き。着くにつれて、決まった向きに落ち着く */
   get spin(): number {
-    return 0.2 + 0.16 * Math.tanh(this.v / 2600) + 0.045 * Math.sin(this.sway * 0.8);
+    return facing(this.moved) * (1 - this.landed) + this.rest * this.landed;
   }
 }
 

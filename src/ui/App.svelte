@@ -531,7 +531,7 @@
       centre: [v.cx, v.cy],
       radius: v.radius,
       cells: v.cells,
-      spin: fall.spin * (1 - v.land) + 0.2 * v.land,
+      spin: fall.spin,
       at: v.u + (readU - v.u) * readGlow,
       // 開いた瞬間から、生まれたての六角が見えているようにする
       // 触れているあいだは、その高さにいたときの姿まで巻き戻す。あとで痩せて消えた枝も、ここで戻ってくる
@@ -892,7 +892,7 @@
     const s = v.cells / v.radius;
     const dx = (x - v.cx) * s;
     const dy = (v.cy - y) * s;
-    const turn = fall.spin * (1 - v.land) + 0.2 * v.land;
+    const turn = fall.spin;
     const c = Math.cos(turn);
     const n = Math.sin(turn);
     const at = frozenAt(grid, c * dx + n * dy, -n * dx + c * dy);
