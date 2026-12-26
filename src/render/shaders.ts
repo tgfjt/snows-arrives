@@ -157,7 +157,7 @@ void main(){
       float ring=exp(-pow((tr-uRead)/(ft*1.5+.0012),2.))*uReading*smoothstep(.55,.8,g2.r);
       ice=mix(ice,mix(vec3(.97,.985,1.),vec3(1.),uDay),ring*.92);
       float keep=mix(1.,.13,later);
-      alpha=cover*uAlive*keep*(1.-uMelt)*mix(1.,mix(.1,1.,uReading),uLost);
+      alpha=cover*uAlive*keep*(1.-uMelt)*mix(1.,mix(.02,1.,uReading),uLost);
       col=mix(col,ice,alpha);
     }
   }
@@ -165,8 +165,8 @@ void main(){
   if(uGhost>.001&&length(d)<uHalf*1.02){
     float g=F(d,max(log2(uSize/(2.*uHalf*uDpr)),0.)).a;float gw=max(fwidth(g),.004);
     float edge=(1.-smoothstep(.5,1.5,abs(g-.5)/gw))*uGhost*uAlive;
-    vec3 pale=mix(sky*1.9+uGlow*.16,vec3(.97,.985,1.),uDay);
-    float b=max(edge*mix(.5,.85,uLost),smoothstep(.45,.55,g)*.07*uGhost*uAlive)*(1.-alpha);
+    vec3 pale=mix(sky*1.9+uGlow*mix(.16,.34,uPlate),vec3(.97,.985,1.),uDay);
+    float b=max(edge*mix(.5,.85,uLost),smoothstep(.45,.55,g)*mix(.07,.03,uLost)*uGhost*uAlive)*(1.-alpha);
     col=mix(col,pale,b);if(uPlate>.5){col=mix(pale,col,alpha/max(alpha+b,1e-3));}alpha=max(alpha,b);
   }
   if(uMelt>.001){vec4 w=drop(d);float b=w.a*uMelt*uAlive;col=mix(col,w.rgb,b);}

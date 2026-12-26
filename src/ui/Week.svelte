@@ -152,7 +152,7 @@
     position: static;
     width: 12px;
     height: 12px;
-    background: linear-gradient(rgb(255 255 255 / var(--k)) 0 0) #7f93ae;
+    background: linear-gradient(rgb(255 255 255 / var(--k)) 0 0) #8597ae;
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--panel-ink) 25%, transparent);
   }
   .days {

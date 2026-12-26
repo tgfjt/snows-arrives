@@ -533,7 +533,7 @@ nav a:hover,
     opacity: 0;
   }
   .landed .gauge {
-    top: calc(max(10px, env(safe-area-inset-top)) + 46px);
+    top: calc(max(10px, env(safe-area-inset-top)) + 50px);
     bottom: auto;
     display: flex;
     align-items: baseline;
@@ -544,6 +544,7 @@ nav a:hover,
     opacity: 1;
   }
   .landed.reading .moment {
+    transition: none;
     opacity: 0;
   }
   .landed .number b {

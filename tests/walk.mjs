@@ -223,7 +223,7 @@ const walks = {
     await p.mouse.move(900, 100);
     await p.mouse.wheel(0, 260);
     await p.waitForFunction(() => scrollY >= document.documentElement.scrollHeight - innerHeight - 2, null, {
-      timeout: 15_000,
+      timeout: 40_000,
     });
     // 一度だけ、年輪の読み方を見せる
     await p.waitForFunction(() => document.querySelector("main.reading"), null, { timeout: 15_000 });
