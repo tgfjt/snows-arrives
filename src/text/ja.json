@@ -1,0 +1,211 @@
+{
+  "locale": "ja-JP",
+  "app": {
+    "title": "頭上の雪",
+    "description": "実際の気温と湿度から、いまこの空に降る雪の結晶をたどる。",
+    "installDescription": "いまこの空に降る雪の結晶をたどる。"
+  },
+  "header": {
+    "heading": "{place}の空",
+    "unknownPlace": "空",
+    "headingLabel": "{heading}。場所と日付を選ぶ"
+  },
+  "opening": {
+    "now": "いま",
+    "later": "{day}{hour}",
+    "lines": ["{time}、", "この空に降る雪。"]
+  },
+  "loading": {
+    "message": "この空の気象を調べている。",
+    "progress": "{tenths}割。"
+  },
+  "failed": {
+    "title": "気象データを読み込めなかった。",
+    "body": "通信が切れているか、配信元から応答がない。以前読み込んだ空なら、このまま見られる。",
+    "retry": "もう一度試す",
+    "sample": "{place}　{date}"
+  },
+  "falling": {
+    "hint": "スクロールで落ちる",
+    "remaining": "地上まで{duration}",
+    "tab": "{height}m　{heading}",
+    "spoken": "高度{height}、{temp}。{layer}",
+    "layer": {
+      "noSnow": "この空では雪はできない。",
+      "beforeBirth": "この下の雲で雪ができる。",
+      "gone": "乾いた空気で消えた。",
+      "melted": "ここからは雨になる。",
+      "melting": "角から融けはじめる。",
+      "fern": "細かい枝がよく伸びる。",
+      "sector": "幅の広い枝が張り出す。",
+      "plate": "六角のまま広がる。",
+      "column": "広がらずに厚みが増す。",
+      "dry": "乾いた空気で縁から小さくなる。",
+      "still": "形を変えずに落ちていく。"
+    }
+  },
+  "reading": {
+    "line": "{temp}℃ で伸びた",
+    "label": "結晶の育った高さ",
+    "spoken": "{height}、{temp}で伸びた"
+  },
+  "letter": {
+    "label": "手紙",
+    "noSnow": ["この時刻には", "雪のできる雲がない。", "便りのない日もある。"],
+    "birth": ["高度{height}、", "{temp}の雲でできた。"],
+    "layer": {
+      "fern": ["{height}、{temp}。", "湿った雲で細かい枝が伸びた。"],
+      "sector": ["{height}、{temp}。", "幅の広い枝が張り出した。"],
+      "plate": ["{height}、{temp}。", "六角のまま広がった。"],
+      "column": ["{height}、{temp}。", "広がらずに厚みが増した。"],
+      "dry": ["{height}から下は", "乾いた空気で縁から小さくなった。"]
+    },
+    "ending": {
+      "snow": ["{duration}かけて", "雪のまま地上に届いた。"],
+      "sleet": ["{duration}かけて", "みぞれになって地上に届いた。"],
+      "rain": ["{height}で融けきり、", "雨になって地上に届いた。"],
+      "gone": ["{height}で消えた。", "地上には届かなかった。"]
+    },
+    "hint": "枝に触れると、できた高さがわかる。",
+    "nextSnow": "次の雪（{day}{hour}）へ",
+    "snowlands": "雪の降る土地へ",
+    "another": "同じ空の別のひとひら",
+    "home": "いまいる場所の空へ"
+  },
+  "ending": {
+    "snow": "雪のまま届く",
+    "sleet": "みぞれになる",
+    "rain": "雨になる",
+    "gone": "途中で消える",
+    "none": "雪は降らない"
+  },
+  "status": {
+    "noRecord": "この時刻の記録はない",
+    "stale": "以前読み込んだ空",
+    "noSnowNow": "いまの空に雪はない",
+    "guessedPlace": "場所は推定",
+    "received": "届いた雪",
+    "home": "いまいる場所の空へ"
+  },
+  "calendar": {
+    "label": "日時",
+    "value": "{date} {hour}、{ending}",
+    "noRecord": "記録がない",
+    "month": "{month}月",
+    "day": "{day}"
+  },
+  "meter": {
+    "label": "高度",
+    "unit": "m",
+    "air": "{temp}℃　湿度{humidity}%"
+  },
+  "tools": {
+    "soundOn": "音を鳴らす",
+    "soundOff": "音を消す",
+    "send": "送る",
+    "box": "標本箱",
+    "boxWithCount": "標本箱 {count}",
+    "keep": "標本箱に収める",
+    "kept": "標本箱に収めた"
+  },
+  "notice": {
+    "close": "閉じる",
+    "undo": "元に戻す",
+    "saved": "標本箱に収めた。",
+    "saveFailed": "この端末では標本箱を使えない。リンクを送れば残せる。",
+    "removed": "標本箱から外した。",
+    "removeFailed": "外せなかった。",
+    "copied": "リンクをコピーした。場所と時刻の記録が入っている。",
+    "copyByHand": "このリンクをコピーして送る",
+    "soundFailed": "この端末では音を鳴らせない。",
+    "growFailed": "この端末では結晶を描けなかった。",
+    "brokenLink": "リンクが正しくない。",
+    "brokenLinkAtOpen": "リンクが正しくないため、いまの空を開いた。"
+  },
+  "share": {
+    "title": "{heading}　{moment}"
+  },
+  "places": {
+    "title": "場所と日付を選ぶ",
+    "close": "閉じる",
+    "search": "地名、または緯度と経度",
+    "searchExample": "札幌",
+    "notFound": "見つからなかった。近くの大きな町の名か、緯度と経度で探せる。",
+    "listFailed": "地名の一覧を読み込めなかった。「43.4, 142.6」のように緯度と経度で直接指定できる。",
+    "hit": "{name}　{coordinates}",
+    "locate": "いまいる場所の空",
+    "locating": "場所を調べている…",
+    "locatePrivacy": "位置情報は、その場所の気象データを取るためだけに使う。およそ 1km に丸め、この端末の外には残さない。",
+    "located": "いまいる場所",
+    "locateUnavailable": "この端末では位置を調べられない。地名から選べる。",
+    "locateDenied": "位置情報の利用が許可されていない。地名から選べる。",
+    "locateFailed": "位置を取得できなかった。地名から選べる。",
+    "date": "日付（空欄なら、いま）",
+    "dateReset": "いまの空に戻す",
+    "dateOutOfRange": "この日の気象データは残っていない。",
+    "snowlandsTitle": "雪ゆかりの地",
+    "snowlands": {
+      "tokachi": { "name": "十勝岳 白銀荘", "note": "中谷宇吉郎が雪の写真を撮った山小屋" },
+      "sukayu": { "name": "酸ヶ湯", "note": "日本有数の豪雪地" },
+      "zao": { "name": "蔵王", "note": "樹氷の山" },
+      "tokamachi": { "name": "十日町", "note": "豪雪地帯の織物の町" },
+      "shirakawago": { "name": "白川郷", "note": "合掌造りの集落" },
+      "katayamazu": { "name": "加賀 片山津", "note": "中谷宇吉郎の生まれた町" },
+      "koga": { "name": "古河", "note": "『雪華図説』を著した土井利位の城下町" },
+      "fuji": { "name": "富士山頂", "note": "日本の最高峰" },
+      "jericho": { "name": "ジェリコ", "note": "ベントレーが五千以上の結晶を撮った村" },
+      "southPole": { "name": "南極点", "note": "雪はめったに降らないが融けることもない" }
+    },
+    "source": "気象データはアメリカ海洋大気庁の予報モデル GFS による <openMeteo>Open-Meteo</openMeteo>（<license>CC BY 4.0</license>）を使用。地名は <naturalEarth>Natural Earth</naturalEarth>。"
+  },
+  "box": {
+    "title": "標本箱",
+    "back": "空へ戻る",
+    "empty": ["まだひとひらもない。", "雪が地上に着いたら、「標本箱に収める」で残せる。"],
+    "lead": "収めた雪は、そのときの空の記録ごと残る。選ぶともう一度見られる。"
+  },
+  "notFound": {
+    "title": ["ここには", "空がない。"],
+    "home": "いまの空へ"
+  },
+  "date": {
+    "year": "{year}年",
+    "date": "{month}月{day}日",
+    "midnight": "真夜中",
+    "noon": "正午",
+    "morning": "午前{hour}時",
+    "afternoon": "午後{hour}時",
+    "weekdays": ["日", "月", "火", "水", "木", "金", "土"],
+    "today": "きょう",
+    "tomorrow": "あす",
+    "yesterday": "きのう",
+    "otherDay": "{day}日",
+    "moment": "{date}　{hour}",
+    "momentWithYear": "{year}　{date}　{hour}",
+    "momentWithWeekday": "{date} {weekday}曜 {hour}"
+  },
+  "measure": {
+    "metres": "{n}メートル",
+    "zeroDegrees": "零度",
+    "degreesBelow": "氷点下{n}度",
+    "degreesAbove": "{n}度",
+    "underTenMinutes": "十分足らず",
+    "minutes": "{minutes}分",
+    "hours": "{hours}時間",
+    "hoursAndMinutes": "{hours}時間{minutes}分",
+    "north": "北緯{n}",
+    "south": "南緯{n}",
+    "east": "東経{n}",
+    "west": "西経{n}",
+    "coordinates": "{latitude} {longitude}"
+  },
+  "number": {
+    "digits": ["〇", "一", "二", "三", "四", "五", "六", "七", "八", "九"],
+    "zero": "零",
+    "ten": "十",
+    "hundred": "百",
+    "thousand": "千",
+    "tenThousand": "万",
+    "minus": "−"
+  }
+}

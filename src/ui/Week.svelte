@@ -1,0 +1,193 @@
+<script lang="ts">
+  import type { Fate } from "../core/fate.ts";
+  import { css, hourColour } from "../core/strip.ts";
+  import { ending } from "../core/letter.ts";
+  import { dateWord, hourWord, local } from "./time.ts";
+  import { t } from "../text/index.ts";
+
+  interface Props {
+    fates: Array<Fate | null>;
+    start: number;
+    offset: number;
+    lat: number;
+    lon: number;
+    now: number;
+    index: number;
+    onpick: (i: number) => void;
+  }
+  let { fates, start, offset, lat, lon, now, index, onpick }: Props = $props();
+
+  const at = (i: number) => local((start + i) * 3600, offset);
+  const days = $derived(fates.map((_, i) => ({ i, l: at(i) })).filter(({ l }) => l.hour === 0));
+  /** 夜と昼が、そのまま帯の色になる */
+  const sky = $derived(
+    `linear-gradient(90deg,${fates.map((_, i) => css(hourColour((start + i) * 3600, lat, lon))).join(",")})`,
+  );
+  /** 地上まで届く雪の量を、下から積もったひと続きの形にする */
+  const heap = (keep: (f: Fate) => boolean) =>
+    fates.map((f, i) => (f && keep(f) ? `M${i - 0.02} 56V${(56 - tall(f)).toFixed(1)}H${i + 1.02}V56z` : "")).join("");
+  const snow = $derived(heap((f) => f.ending === "snow"));
+  const sleet = $derived(heap((f) => f.ending === "sleet"));
+  const tall = (f: Fate) => 6 + Math.min(1, f.size / 3.6) * 34;
+  const said = $derived.by(() => {
+    const f = fates[index];
+    const l = at(index);
+    return {
+      moment: t("date.momentWithWeekday", { date: dateWord(l), weekday: l.week, hour: hourWord(l.hour) }),
+      ending: f ? ending(f.ending) : t("status.noRecord"),
+      spoken: t("calendar.value", {
+        date: dateWord(l),
+        hour: hourWord(l.hour),
+        ending: f ? ending(f.ending) : t("calendar.noRecord"),
+      }),
+    };
+  });
+</script>
+
+<div class="week">
+  <p><span>{said.moment}</span><b>{said.ending}</b></p>
+  <div class="strip" style:background={sky}>
+    <svg viewBox="0 0 {fates.length} 56" preserveAspectRatio="none" aria-hidden="true">
+      <path d={snow} />
+      <path d={sleet} opacity="0.55" />
+    </svg>
+    {#if Math.abs(now - index) > 3 && now >= 0 && now < fates.length}
+      <i class="now" style:left="{((now + 0.5) / fates.length) * 100}%"></i>
+    {/if}
+    <i class="here" style:left="{((index + 0.5) / fates.length) * 100}%"></i>
+    <input
+      type="range"
+      min="0"
+      max={fates.length - 1}
+      step="1"
+      value={index}
+      aria-label={t("calendar.label")}
+      aria-valuetext={said.spoken}
+      oninput={(e) => onpick(Number(e.currentTarget.value))}
+    />
+  </div>
+  <div class="days" aria-hidden="true">
+    {#each days as d (d.i)}
+      {#if fates.length - d.i > 15}
+        <span style:left="{(d.i / fates.length) * 100}%">
+          {d.l.day === 1 ? t("calendar.month", { month: d.l.month }) : t("calendar.day", { day: d.l.day })}
+          <small>{d.l.week}</small>
+        </span>
+      {/if}
+    {/each}
+  </div>
+  <ul class="key">
+    {#each
+      [
+        ["snow", 1],
+        ["sleet", 0.55],
+      ] as const as [e, k] (e)
+    }
+      {#if e === "snow" || sleet}
+        <li><i style:--k={k}></i>{ending(e)}</li>
+      {/if}
+    {/each}
+  </ul>
+</div>
+
+<style>
+  .week p {
+    margin: 0 0 10px;
+    display: flex;
+    gap: 14px;
+    align-items: baseline;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+  .week b {
+    font-weight: 500;
+  }
+  .strip {
+    position: relative;
+    height: 56px;
+  }
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: #fff;
+  }
+  i {
+    position: absolute;
+    pointer-events: none;
+  }
+  .here {
+    top: -7px;
+    bottom: -7px;
+    width: 3px;
+    margin-left: -1.5px;
+    border-radius: 1.5px;
+    background: var(--panel-ink);
+    box-shadow: 0 0 0 2px var(--panel);
+  }
+  /* いま。帯の上の小さな三角 */
+  .now {
+    top: -9px;
+    width: 10px;
+    height: 6px;
+    margin-left: -5px;
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+    background: var(--panel-ink);
+  }
+  .key {
+    display: flex;
+    gap: 18px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+  }
+  .key li {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .key i {
+    position: static;
+    width: 12px;
+    height: 12px;
+    background: linear-gradient(rgb(255 255 255 / var(--k)) 0 0) #7f93ae;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--panel-ink) 25%, transparent);
+  }
+  .days {
+    position: relative;
+    height: 32px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .days span {
+    position: absolute;
+    top: 13px;
+    line-height: 16px;
+    white-space: nowrap;
+  }
+  small {
+    font-size: 13px;
+    opacity: 0.72;
+  }
+  input {
+    position: absolute;
+    inset: -8px 0;
+    width: 100%;
+    height: 72px;
+    margin: 0;
+    opacity: 0;
+    cursor: ew-resize;
+    touch-action: pan-y;
+  }
+  .strip:has(input:focus-visible) {
+    outline: 2px solid var(--panel-ink);
+    outline-offset: 9px;
+  }
+  @media (max-width: 480px) {
+    small {
+      display: none;
+    }
+  }
+</style>

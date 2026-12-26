@@ -1,0 +1,368 @@
+import { describe, expect, it } from "vite-plus/test";
+import { airAt, esIce, esWater, supersaturation, wetBulb } from "./sky.ts";
+import type { Level, Sky } from "./sky.ts";
+import { fateOf, nurseries, widening } from "./fate.ts";
+import { cellsFor, grow, NEVER, RADIUS, wedge } from "./grow.ts";
+import { cellAt, fold } from "./lattice.ts";
+import { kanji, letter, metres, degrees, layerLine } from "./letter.ts";
+import { pack, unpack } from "./code.ts";
+import { sunAltitude } from "./sun.ts";
+import { colourAt, inkOn, luminance, stripOf, VIEW } from "./strip.ts";
+import { Descent, drift, pixelsPerMetre, trueSpeed } from "../ui/descent.ts";
+import { pitch, scoreOf } from "../sound/score.ts";
+import ja from "../text/ja.json";
+import { SLOTS } from "../text/index.ts";
+import { nearestZone, parseCoords, placeFromClock, plain } from "../data/places.ts";
+import { toHours } from "../data/source.ts";
+
+/** 高度 0〜10km、気温減率 6.5K/km の空。humid の高さだけ湿っている */
+function sky(surface: number, humid: (h: number) => boolean): Sky {
+  const levels: Array<Level> = Array.from({ length: 21 }, (_, i) => {
+    const h = 10_000 - i * 500;
+    return { p: 0, h, t: surface - 0.0065 * h, rh: humid(h) ? 100 : 20 };
+  });
+  levels.forEach((l, i) => (l.p = 200 + i * 40));
+  return { name: "試験の空", lat: 43.4, lon: 142.65, ground: 0, time: 1_798_239_600, offset: 540, levels };
+}
+const cold = sky(-5, (h) => h < 4000);
+const warm = sky(15, (h) => h < 6000);
+const dryBelow = sky(-5, (h) => h > 3000 && h < 4000);
+const clear = sky(-5, () => false);
+
+/** 言葉の JSON の行を、差しこみの所だけ何でもよい形で探す */
+const like = (texts: Array<string>): RegExp =>
+  new RegExp(
+    texts
+      .join("")
+      .replaceAll(/[.*+?^$()|[\]\\]/g, String.raw`\$&`)
+      .replaceAll(/\{[^}]*\}/g, ".+"),
+  );
+
+const said = (s: Sky): string =>
+  letter(fateOf(s))
+    .map((l) => l.text)
+    .join("");
+
+describe("空の物理", () => {
+  it("氷点下では氷の飽和水蒸気圧が水より低く、0℃で一致する", () => {
+    expect(esIce(-15)).toBeLessThan(esWater(-15));
+    expect(esIce(0)).toBeCloseTo(esWater(0), 5);
+    expect(esWater(-15) / esIce(-15) - 1).toBeCloseTo(0.157, 1);
+  });
+  it("雲の中は過飽和、乾いた層は未飽和", () => {
+    expect(supersaturation(-15, 100)).toBeGreaterThan(0.1);
+    expect(supersaturation(-15, 40)).toBeLessThan(-0.3);
+  });
+  it("湿球温度は気温以下で、飽和に近いほど気温に近い", () => {
+    expect(wetBulb(10, 50)).toBeLessThan(10);
+    expect(Math.abs(wetBulb(10, 99) - 10)).toBeLessThan(0.4);
+  });
+  it("層のあいだを補間し、範囲の外は端の値にする", () => {
+    expect(airAt(cold.levels, 750).t).toBeCloseTo(-5 - 4.875, 3);
+    expect(airAt(cold.levels, 99_999).t).toBe(cold.levels[0].t);
+    expect(airAt(cold.levels, -500).t).toBeCloseTo(-5, 5);
+  });
+});
+
+describe("雪の運命", () => {
+  it("寒く湿った空では雪のまま届く", () => {
+    const f = fateOf(cold);
+    expect(f.ending).toBe("snow");
+    expect(f.size).toBeGreaterThan(0.5);
+  });
+  it("地上が暖かければ、0℃ の下で雨になる", () => {
+    const f = fateOf(warm);
+    expect(f.ending).toBe("rain");
+    expect(f.meltAt).toBeLessThan(2500);
+    expect(f.rainAt).toBeLessThan(f.meltAt ?? 0);
+  });
+  it("雲の下が乾いていれば途中で消え、雲がなければ生まれない", () => {
+    expect(fateOf(dryBelow).ending).toBe("gone");
+    expect(fateOf(clear).ending).toBe("none");
+    expect(nurseries(clear.levels, 0)).toEqual([]);
+  });
+  it("−15℃ 付近でいちばん広がり、−7℃ では広がらない", () => {
+    expect(widening(-15, 0.15)).toBeGreaterThan(5 * widening(-7, 0.07));
+  });
+  it("地面が雲より高くても壊れない", () => {
+    const f = fateOf({ levels: cold.levels, ground: 5000 });
+    expect(f.steps.at(-1)?.h).toBeGreaterThanOrEqual(5000);
+  });
+});
+
+describe("結晶", () => {
+  it("くさびは六回対称と鏡映で全体を覆う", () => {
+    expect(fold(-3, 5)).toEqual(fold(5, -3));
+    const w = wedge();
+    for (const [q, r] of [
+      [10, 3],
+      [-3, 13],
+      [-13, 10],
+      [3, 10],
+    ]) {
+      expect(cellAt(w, q, r)).toBe(cellAt(w, 10, 3));
+    }
+    expect(cellAt(w, RADIUS, RADIUS)).toBe(-1);
+  });
+  it("同じ空と種からは同じ結晶、種が違えば違う結晶", () => {
+    const f = fateOf(cold);
+    const a = grow(f, 1);
+    expect(grow(f, 1).life).toEqual(a.life);
+    expect(grow(f, 2).life).not.toEqual(a.life);
+  });
+  it("見込みの大きさまで育ち、凍った順は中心から始まる", () => {
+    const f = fateOf(cold);
+    const c = grow(f, 1);
+    expect(Math.abs(c.reach - cellsFor(f.size))).toBeLessThan(12);
+    let first = 9;
+    for (let i = 0; i < c.life.length; i += 4) {
+      first = Math.min(first, c.life[i]);
+    }
+    expect(c.life[0]).toBe(first);
+  });
+  it("消える雪は、消えた高さより下にひとかけらも残らない", () => {
+    const f = fateOf(dryBelow);
+    const c = grow(f, 1);
+    const at = (f.top - (f.goneAt ?? 0)) / (f.top - 0) + 1e-6;
+    let left = 0;
+    for (let i = 0; i < c.life.length; i += 4) {
+      if ((c.life[i] <= at && c.life[i + 1] > at) || (c.life[i + 2] <= at && c.life[i + 3] > at)) {
+        left++;
+      }
+    }
+    expect(left).toBe(0);
+  });
+  it("雪の生まれない空では何も育たない", () => {
+    expect(grow(fateOf(clear), 1).life.every((x) => x === NEVER)).toBe(true);
+  });
+});
+
+describe("手紙", () => {
+  it("漢数字", () => {
+    expect([0, 7, 10, 15, 100, 2150, 3700, 12_500].map(kanji)).toEqual([
+      "零",
+      "七",
+      "十",
+      "十五",
+      "百",
+      "二千百五十",
+      "三千七百",
+      "一万二千五百",
+    ]);
+    expect(metres(2163)).toMatch(like([ja.measure.metres]));
+    expect(metres(2163)).toContain("二千百五十");
+    expect(degrees(-15.2)).toBe(ja.measure.degreesBelow.replace("{n}", "十五"));
+    expect(degrees(-0.3)).toBe(ja.measure.zeroDegrees);
+  });
+  it("結末が文面と食い違わない", () => {
+    expect(said(cold)).toMatch(like(ja.letter.ending.snow));
+    expect(said(warm)).toMatch(like(ja.letter.ending.rain));
+    expect(said(dryBelow)).toMatch(like(ja.letter.ending.gone));
+    expect(said(clear)).toMatch(like(ja.letter.noSnow));
+    for (const s of [cold, warm, dryBelow, clear]) {
+      for (let h = 9000; h >= 0; h -= 100) {
+        expect(layerLine(fateOf(s), h).length).toBeGreaterThan(3);
+      }
+    }
+  });
+});
+
+describe("リンクの符号", () => {
+  it("往復しても同じ空", () => {
+    const got = unpack(pack({ sky: cold, seed: 41 }));
+    expect(got?.seed).toBe(41);
+    expect(got?.sky.name).toBe("試験の空");
+    expect(got?.sky.levels.map((l) => l.h)).toEqual(cold.levels.map((l) => l.h));
+    expect(pack(got ?? { sky: warm, seed: 0 })).toBe(pack({ sky: cold, seed: 41 }));
+  });
+  it("壊れた符号・短すぎる符号・でたらめを拒む", () => {
+    const good = pack({ sky: cold, seed: 1 });
+    for (const bad of [
+      "",
+      "A",
+      "こんにちは",
+      good.slice(0, -3),
+      `${good}AA`,
+      good.replace(/.(?=.{9}$)/, (c) => (c === "A" ? "B" : "A")),
+    ]) {
+      expect(unpack(bad)).toBeNull();
+    }
+  });
+});
+
+describe("場所と太陽", () => {
+  it("座標の入力", () => {
+    expect(parseCoords("43.42, 142.65")).toMatchObject({ lat: 43.42, lon: 142.65 });
+    expect(parseCoords("９１, 0")).toBeNull();
+    expect(parseCoords("東京")).toBeNull();
+  });
+  it("時間帯から場所、知らない時間帯でも必ずどこか", () => {
+    expect(placeFromClock("Asia/Tokyo").name).toBe("東京");
+    expect(placeFromClock("Mars/Olympus").name).toBe(ja.places.snowlands.tokachi.name);
+    expect(plain("さっぽろ")).toBe(plain("サッポロ"));
+  });
+  it("冬至の東京、正午の太陽はおよそ 31 度", () => {
+    expect(sunAltitude(Date.UTC(2026, 11, 22, 2, 40) / 1000, 35.69, 139.69)).toBeCloseTo(30.9, 0);
+    expect(sunAltitude(Date.UTC(2026, 11, 22, 15) / 1000, 35.69, 139.69)).toBeLessThan(-60);
+  });
+  it("欠けた観測は飛ばし、足りなければ null", () => {
+    expect(toHours({}, 2)).toEqual([null, null]);
+  });
+});
+
+describe("座標の時計", () => {
+  it("いちばん近い町の時間帯を使う。日付変更線もまたぐ", () => {
+    const list = {
+      zones: ["Asia/Tokyo", "Pacific/Fiji", "America/Denver"],
+      places: [
+        ["東京", "Tokyo", 35.69, 139.75, 0],
+        ["スバ", "Suva", -18.13, 178.44, 1],
+        ["デンバー", "Denver", 39.74, -104.98, 2],
+      ] satisfies Array<[string, string, number, number, number]>,
+    };
+    expect(nearestZone(list, 43.4, 142.6)).toBe("Asia/Tokyo");
+    expect(nearestZone(list, -17, -179)).toBe("Pacific/Fiji");
+  });
+});
+
+describe("端の空", () => {
+  it("標高 4500m の土地でも、地面より下へは落ちない", () => {
+    const high = { ...cold, levels: sky(20, (h) => h < 8000).levels, ground: 4500 };
+    const f = fateOf(high);
+    expect(f.steps.at(-1)?.h).toBe(4500);
+    expect(Math.min(...f.steps.map((s) => s.h))).toBe(4500);
+    expect(unpack(pack({ sky: high, seed: 1 }))?.sky.ground).toBe(4500);
+  });
+  it("南極・日付変更線・時差が 45 分の土地も、リンクで往復する", () => {
+    for (const [lat, lon, offset] of [
+      [-77.85, 166.67, 780],
+      [0.1, 179.99, 720],
+      [27.7, 85.3, 345],
+      [21.3, -157.86, -600],
+    ]) {
+      const got = unpack(pack({ sky: { ...cold, lat, lon, offset }, seed: 60_000 }));
+      expect(got?.sky).toMatchObject({ lat, lon, offset });
+      expect(got?.seed).toBe(60_000);
+    }
+  });
+  it("同じ空と種からは、何度でも同じ結晶が育つ", () => {
+    const f = fateOf(cold);
+    expect(grow(f, 7).life).toEqual(grow(f, 7).life);
+    expect(grow(f, 7).life).not.toEqual(grow(f, 8).life);
+  });
+});
+
+describe("言葉の JSON", () => {
+  const slots: Record<string, ReadonlyArray<string>> = SLOTS;
+  type Branch = { [key: string]: string | Array<string> | Branch };
+  const all: Array<[string, Array<string>]> = [];
+  const walk = (b: Branch, path: string): void => {
+    for (const [k, v] of Object.entries(b)) {
+      if (typeof v === "object" && !Array.isArray(v)) {
+        walk(v, `${path}${k}.`);
+      } else {
+        all.push([path + k, [v].flat()]);
+      }
+    }
+  };
+  walk(ja, "");
+  it("空の言葉がなく、差しこみの名はコードが知っているものだけ", () => {
+    for (const [key, texts] of all) {
+      expect(texts.length, key).toBeGreaterThan(0);
+      for (const text of texts) {
+        expect(text.trim(), key).not.toBe("");
+        const used = Array.from(text.matchAll(/\{([^}]*)\}/g), (m) => m[1]);
+        expect(
+          used.filter((name) => !(slots[key] ?? []).includes(name)),
+          `${key}: ${text}`,
+        ).toEqual([]);
+      }
+    }
+  });
+  it("数と曜日の並びが欠けていない。出典のリンクが残っている", () => {
+    expect(ja.number.digits).toHaveLength(10);
+    expect(ja.date.weekdays).toHaveLength(7);
+    for (const tag of ["openMeteo", "license", "naturalEarth"]) {
+      expect(ja.places.source).toMatch(new RegExp(`<${tag}>.+</${tag}>`));
+    }
+  });
+});
+
+const contrast = (ink: string, back: number): number => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = Number.parseInt(ink.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const l = luminance([r, g, b]);
+  return (Math.max(l, back) + 0.05) / (Math.min(l, back) + 0.05);
+};
+describe("空の帯", () => {
+  it("どの時刻・どの高さでも、文字は 4.5:1 より読みやすい", () => {
+    for (const s of [cold, warm, dryBelow, clear]) {
+      for (let hour = 0; hour < 24; hour++) {
+        const strip = stripOf({ ...s, time: s.time + hour * 3600 }, 9000);
+        for (let u = 0; u <= 1; u += 0.05) {
+          const back = luminance(colourAt(strip, u, 0.86));
+          expect(contrast(inkOn(back), back), `${hour} ${u.toFixed(2)}`).toBeGreaterThan(4.5);
+        }
+      }
+    }
+  });
+  it("端でも途切れない", () => {
+    const strip = stripOf(cold, 6000);
+    expect(colourAt(strip, 0, 0)).toEqual(strip.colours[0]);
+    expect(colourAt(strip, 1, 1).every((x) => Number.isFinite(x))).toBe(true);
+    expect(VIEW).toBeLessThan(0.5);
+  });
+});
+
+describe("落下", () => {
+  it("手を止めると、結晶も雪も傾きも、同じ瞬間に同じ割合で静まる", () => {
+    const d = new Descent();
+    const spin = d.spin;
+    for (let i = 0; i < 60; i++) {
+      d.step(1 / 60, d.pos + 400);
+    }
+    expect(d.v).toBeGreaterThan(1000);
+    const target = d.pos + 200;
+    for (let i = 0; i < 90; i++) {
+      d.step(1 / 60, target);
+    }
+    const before = { flow: d.flow, sway: d.sway };
+    d.step(1 / 60, target);
+    expect(d.v).toBe(0);
+    expect({ flow: d.flow, sway: d.sway }).toEqual(before);
+    expect(Math.abs(d.spin - spin)).toBeLessThan(0.05);
+  });
+  it("まわりの雪の速さは、落ちる速さだけで決まる", () => {
+    expect(drift(0)).toBe(0);
+    expect(drift(-300)).toBe(-drift(300));
+    expect(drift(3000)).toBeLessThan(drift(300) * 2);
+  });
+  it("道のりは画面 14 枚から 30 枚。放っておけば本物の雪の速さで落ちる", () => {
+    for (const [span, h] of [
+      [800, 900],
+      [3000, 640],
+      [11_000, 1200],
+    ]) {
+      const screens = (pixelsPerMetre(span, h) * span) / h;
+      expect(screens).toBeGreaterThanOrEqual(13.99);
+      expect(screens).toBeLessThanOrEqual(30.01);
+    }
+    expect(trueSpeed(4)).toBeLessThan(6);
+  });
+});
+
+describe("楽譜", () => {
+  it("寒いほど高く、溶けたら雫になり、着いて終わる", () => {
+    expect(pitch(-40)).toBeGreaterThan(pitch(-5));
+    const notes = scoreOf(fateOf(warm));
+    expect(notes.at(-1)?.voice).toBe("land");
+    expect(notes.some((n) => n.voice === "drop")).toBe(true);
+    expect(notes.every((n) => n.u >= 0 && n.u <= 1 && n.f > 60 && n.f < 6000)).toBe(true);
+    expect(notes.length).toBeLessThan(400);
+  });
+  it("雪の生まれない空は無音", () => {
+    expect(scoreOf(fateOf(clear))).toEqual([]);
+  });
+});

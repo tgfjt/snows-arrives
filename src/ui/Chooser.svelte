@@ -1,0 +1,410 @@
+<script lang="ts">
+  import { searchPlaces, SNOWLANDS } from "../data/places.ts";
+  import type { Place } from "../data/places.ts";
+  import type { Fate } from "../core/fate.ts";
+  import { pieces, t } from "../text/index.ts";
+  import Week from "./Week.svelte";
+
+  interface Props {
+    open: boolean;
+    place: Place | null;
+    date: string;
+    min: string;
+    max: string;
+    fates: Array<Fate | null>;
+    /** 一週間の始まり。届いた雪を見ているときは null */
+    start: number | null;
+    offset: number;
+    now: number;
+    index: number;
+    panel: { bg: string; ink: string };
+    onhour: (i: number) => void;
+    onplace: (p: Place) => void;
+    ondate: (d: string) => void;
+    onclose: () => void;
+  }
+  let {
+    open,
+    place,
+    date,
+    min,
+    max,
+    fates,
+    start,
+    offset,
+    now,
+    index,
+    panel,
+    onhour,
+    onplace,
+    ondate,
+    onclose,
+  }: Props = $props();
+
+  /** 出典の文の中の <名> が指す先 */
+  const LINKS: Record<string, string> = {
+    openMeteo: "https://open-meteo.com/",
+    license: "https://creativecommons.org/licenses/by/4.0/deed.ja",
+    naturalEarth: "https://www.naturalearthdata.com/",
+  };
+
+  let dialog: HTMLDialogElement;
+  let text = $state("");
+  let found = $state<Array<Place>>([]);
+  let searched = $state(false);
+  let trouble = $state("");
+  let locating = $state(false);
+  let dateNote = $state("");
+  let turn = 0;
+
+  $effect(() => {
+    if (open && !dialog.open) {
+      text = "";
+      found = [];
+      searched = false;
+      trouble = "";
+      dateNote = "";
+      dialog.showModal();
+    } else if (!open && dialog.open) {
+      dialog.close();
+    }
+  });
+
+  async function search(value: string) {
+    text = value;
+    const mine = ++turn;
+    trouble = "";
+    try {
+      const hits = await searchPlaces(value);
+      if (mine !== turn) {
+        return;
+      }
+      found = hits;
+      searched = value.trim() !== "";
+    } catch {
+      if (mine === turn) {
+        trouble = t("places.listFailed");
+      }
+    }
+  }
+
+  function locate() {
+    trouble = "";
+    if (!("geolocation" in navigator)) {
+      trouble = t("places.locateUnavailable");
+      return;
+    }
+    locating = true;
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        locating = false;
+        onplace({
+          name: t("places.located"),
+          lat: Math.round(coords.latitude * 100) / 100,
+          lon: Math.round(coords.longitude * 100) / 100,
+          tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        });
+      },
+      (e) => {
+        locating = false;
+        trouble = e.code === e.PERMISSION_DENIED ? t("places.locateDenied") : t("places.locateFailed");
+      },
+      { timeout: 10_000, maximumAge: 600_000 },
+    );
+  }
+
+  function pickDate(value: string) {
+    if (value === "") {
+      return;
+    }
+    if (value < min || value > max) {
+      dateNote = t("places.dateOutOfRange");
+      return;
+    }
+    dateNote = "";
+    ondate(value);
+  }
+</script>
+
+<!-- 空を選ぶ面。後ろの空は隠さず、時刻を動かすとその場で変わる -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+<dialog
+  bind:this={dialog}
+  aria-labelledby="places-title"
+  style:--panel={panel.bg}
+  style:--panel-ink={panel.ink}
+  {onclose}
+  onclick={(e) => e.target === dialog && dialog.close()}
+>
+  <div class="sheet">
+    <header>
+      <h2 id="places-title">{t("places.title")}</h2>
+      <button class="shut" onclick={() => dialog.close()} aria-label={t("places.close")}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
+      </button>
+    </header>
+
+    {#if start !== null && place}
+      <Week {fates} {start} {offset} lat={place.lat} lon={place.lon} {now} {index} onpick={onhour} />
+    {/if}
+
+    <form
+      onsubmit={(e) => {
+        e.preventDefault();
+        if (found[0]) onplace(found[0]);
+      }}
+    >
+      <label for="place-search">{t("places.search")}</label>
+      <input
+        id="place-search"
+        type="search"
+        autocomplete="off"
+        placeholder={t("places.searchExample")}
+        value={text}
+        oninput={(e) => void search(e.currentTarget.value)}
+      />
+    </form>
+
+    {#if trouble}<p class="note" role="alert">{trouble}</p>{/if}
+
+    {#if searched}
+      {#if found.length > 0}
+        <ul>
+          {#each found as p (`${p.name}${p.lat}${p.lon}`)}
+            <li>
+              <button onclick={() => onplace(p)}>
+                <b>{p.name}</b>
+                <span>{p.note ?? p.tz.split("/").at(-1)?.replaceAll("_", " ")}</span>
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {:else if !trouble}
+        <p class="note">{t("places.notFound")}</p>
+      {/if}
+    {:else}
+      <div class="locate">
+        <button class="here" onclick={locate} disabled={locating}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 4.5 4.5 11l6.6 1.9L13 19.5z" /></svg>
+          {t(locating ? "places.locating" : "places.locate")}
+        </button>
+        <p>{t("places.locatePrivacy")}</p>
+      </div>
+
+      <h3>{t("places.snowlandsTitle")}</h3>
+      <ul>
+        {#each SNOWLANDS as p (p.name)}
+          <li>
+            <button aria-current={p.name === place?.name} onclick={() => onplace(p)}>
+              <b>{p.name}</b><span>{p.note}</span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+
+      <div class="when">
+        <label for="sky-date">{t("places.date")}</label>
+        <input id="sky-date" type="date" {min} {max} value={date} onchange={(e) => pickDate(e.currentTarget.value)} />
+        {#if date}<button class="reset" onclick={() => ondate("")}>{t("places.dateReset")}</button>{/if}
+        {#if dateNote}<p class="note" role="alert">{dateNote}</p>{/if}
+      </div>
+    {/if}
+    <p class="source">
+      {#each pieces("places.source") as p, i (i)}
+        {#if p.tag && p.tag in LINKS}
+          <a href={LINKS[p.tag]} target="_blank" rel="noreferrer">{p.text}</a>
+        {:else}
+          {p.text}
+        {/if}
+      {/each}
+    </p>
+  </div>
+</dialog>
+
+<style>
+  dialog {
+    position: fixed;
+    inset: 12px auto 12px 12px;
+    width: min(440px, calc(100vw - 24px));
+    max-width: none;
+    height: auto;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 20px;
+    color: var(--panel-ink);
+    background: var(--panel);
+    box-shadow: 0 24px 80px rgb(4 12 28 / 0.28);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  dialog::backdrop {
+    background: transparent;
+  }
+  dialog[open] {
+    animation: come 0.42s cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+  @keyframes come {
+    from {
+      transform: translateX(-28px);
+      opacity: 0;
+    }
+  }
+  .sheet {
+    display: grid;
+    gap: 28px;
+    padding: 22px 28px 28px;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: -4px;
+  }
+  h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 500;
+  }
+  h3 {
+    margin: 0 0 -20px;
+    font-size: 13px;
+    font-weight: 500;
+    opacity: 0.8;
+  }
+  svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .shut {
+    width: 44px;
+    height: 44px;
+    margin-right: -10px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+  }
+  form,
+  .when {
+    display: grid;
+    gap: 8px;
+  }
+  label {
+    font-size: 13px;
+    opacity: 0.8;
+  }
+  input:not([type="range"]) {
+    font: inherit;
+    font-size: 17px;
+    color: inherit;
+    background: color-mix(in srgb, var(--panel-ink) 5%, transparent);
+    border: 0;
+    border-radius: 10px;
+    padding: 0 14px;
+    width: 100%;
+    height: 44px;
+    appearance: none;
+  }
+  input::-webkit-search-cancel-button {
+    appearance: none;
+  }
+  input::placeholder {
+    color: inherit;
+    opacity: 0.5;
+  }
+  .here {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    font-size: 17px;
+    font-weight: 500;
+  }
+  .locate {
+    margin-top: -12px;
+  }
+  .locate p,
+  .note,
+  .source {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+  .locate p,
+  .source {
+    opacity: 0.78;
+  }
+  .source a {
+    color: inherit;
+    text-underline-offset: 3px;
+  }
+  .reset {
+    min-height: 44px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    justify-self: start;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  li button {
+    display: grid;
+    gap: 1px;
+    width: calc(100% + 24px);
+    margin: 0 -12px;
+    min-height: 56px;
+    align-content: center;
+    padding: 8px 12px;
+    text-align: left;
+    border-radius: 10px;
+  }
+  li button:hover,
+  li button[aria-current="true"],
+  .shut:hover {
+    background: color-mix(in srgb, var(--panel-ink) 7%, transparent);
+  }
+  li b {
+    font-weight: 500;
+    font-size: 17px;
+  }
+  li span {
+    font-size: 13px;
+    opacity: 0.76;
+  }
+  /* 狭い画面では、下から出る面にして、上に空を残す */
+  @media (max-width: 767px), (max-width: 900px) and (orientation: portrait) {
+    dialog {
+      inset: auto 0 0;
+      width: 100%;
+      max-height: 62svh;
+      border-radius: 20px 20px 0 0;
+    }
+    .sheet {
+      padding: 14px 20px max(24px, env(safe-area-inset-bottom));
+    }
+    @keyframes come {
+      from {
+        transform: translateY(40px);
+        opacity: 0;
+      }
+    }
+  }
+  @media (min-width: 768px) and (max-width: 900px) and (orientation: portrait) {
+    dialog {
+      max-height: 56svh;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    dialog[open] {
+      animation: none;
+    }
+  }
+</style>
