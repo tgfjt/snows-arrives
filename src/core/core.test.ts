@@ -1,19 +1,23 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { airAt, esIce, esWater, supersaturation, wetBulb } from "./sky.ts";
 import type { Level, Sky } from "./sky.ts";
 import { fateOf, nurseries, widening } from "./fate.ts";
 import { cellsFor, grow, NEVER, RADIUS, wedge } from "./grow.ts";
 import { cellAt, fold } from "./lattice.ts";
-import { kanji, letter, metres, degrees, layerLine } from "./letter.ts";
+import { duration, growsAt, kanji, letter, metres, degrees, layerLine, shapeOf } from "./letter.ts";
 import { pack, unpack } from "./code.ts";
 import { sunAltitude } from "./sun.ts";
 import { colourAt, inkOn, luminance, stripOf, VIEW } from "./strip.ts";
 import { Descent, drift, facing, pixelsPerMetre, trueSpeed } from "../ui/descent.ts";
 import { pitch, scoreOf } from "../sound/score.ts";
+import nagaoka from "../../tests/skies/nagaoka.json";
+import paris from "../../tests/skies/paris.json";
+import gazetteer from "../../public/places.json";
 import ja from "../text/ja.json";
 import { SLOTS } from "../text/index.ts";
-import { nearestZone, parseCoords, placeFromClock, plain } from "../data/places.ts";
-import { toHours } from "../data/source.ts";
+import { nearestTown, parseCoords, placeFromClock, plain } from "../data/places.ts";
+import { fromApi, HOURS, PRESSURES, toHours } from "../data/source.ts";
+import { hourWord } from "../ui/time.ts";
 
 /** 高度 0〜10km、気温減率 6.5K/km の空。humid の高さだけ湿っている */
 function sky(surface: number, humid: (h: number) => boolean): Sky {
@@ -210,6 +214,33 @@ describe("場所と太陽", () => {
   });
 });
 
+describe("取り寄せる時刻", () => {
+  it("API が UTC の 0 時から返しても、頼んだ時刻から始まる", async () => {
+    // 東京の 2024 年 1 月 20 日 0 時
+    const start = Date.UTC(2024, 0, 19, 15) / 3600e3;
+    const time = Array.from({ length: HOURS + 24 }, (_, i) => (start - 15 + i) * 3600);
+    const hourly: Record<string, Array<number>> = { time };
+    PRESSURES.forEach((p, k) => {
+      hourly[`temperature_${p}hPa`] = time.map((_, i) => i);
+      hourly[`relative_humidity_${p}hPa`] = time.map(() => 50);
+      hourly[`geopotential_height_${p}hPa`] = time.map(() => 12_000 - k * 600);
+    });
+    vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ elevation: 5, hourly })));
+    const place = { name: "東京", lat: 35.69, lon: 139.75, tz: "Asia/Tokyo" };
+    const week = await fromApi(place, start, start + 9000, new AbortController().signal).finally(() =>
+      vi.unstubAllGlobals(),
+    );
+    expect(week.start).toBe(start);
+    expect(week.hours).toHaveLength(HOURS);
+    expect(week.hours[0]?.[0].t).toBe(15);
+  });
+  it("時差に 30 分や 45 分のつく土地では、分も言う", () => {
+    expect(hourWord({ hour: 0, minute: 30 })).toBe("午前0時30分");
+    expect(hourWord({ hour: 17, minute: 45 })).toBe("午後5時45分");
+    expect(hourWord({ hour: 12, minute: 0 })).toBe(ja.date.noon);
+  });
+});
+
 describe("座標の時計", () => {
   it("いちばん近い町の時間帯を使う。日付変更線もまたぐ", () => {
     const list = {
@@ -220,8 +251,26 @@ describe("座標の時計", () => {
         ["デンバー", "Denver", 39.74, -104.98, 2],
       ] satisfies Array<[string, string, number, number, number]>,
     };
-    expect(nearestZone(list, 43.4, 142.6)).toBe("Asia/Tokyo");
-    expect(nearestZone(list, -17, -179)).toBe("Pacific/Fiji");
+    expect(nearestTown(list, 43.4, 142.6)?.tz).toBe("Asia/Tokyo");
+    expect(nearestTown(list, -17, -179)?.tz).toBe("Pacific/Fiji");
+  });
+});
+
+describe("街の一覧", () => {
+  it("大きな街が、それぞれの時間帯で入っている。同じ名の別の街があっても、大きいほうが先に出る", () => {
+    const { zones, places } = gazetteer;
+    for (const [name, zone] of [
+      ["モスクワ", "Europe/Moscow"],
+      ["シドニー", "Australia/Sydney"],
+      ["メルボルン", "Australia/Melbourne"],
+      ["デンバー", "America/Denver"],
+      ["プラハ", "Europe/Prague"],
+      ["松山", "Asia/Tokyo"],
+    ]) {
+      const hit = places.find((p) => p[0] === name);
+      expect(hit && zones[Number(hit[4])], name).toBe(zone);
+    }
+    expect(placeFromClock("Europe/Moscow").name).toBe("モスクワ");
   });
 });
 
@@ -249,6 +298,60 @@ describe("端の空", () => {
     const f = fateOf(cold);
     expect(grow(f, 7).life).toEqual(grow(f, 7).life);
     expect(grow(f, 7).life).not.toEqual(grow(f, 8).life);
+  });
+});
+
+describe("高さごとの言葉", () => {
+  const upper = fateOf(cold);
+  it("伸びている高さでだけ「伸びた」と言う", () => {
+    expect(growsAt(upper, 3000)).toBe(true);
+    const f = fateOf(dryBelow);
+    expect(growsAt(f, 3500)).toBe(true);
+    expect(growsAt(f, 2500)).toBe(false);
+    const rain = fateOf(warm);
+    expect(growsAt(rain, 100)).toBe(false);
+  });
+  it("枝が伸びたあとの角板の空気では、「六角のまま」と言わない", () => {
+    const fern = { t: -15, wet: -15, rh: 100, sigma: 0.15 };
+    const plate = { t: -20, wet: -20, rh: 100, sigma: 0.05 };
+    const with_ = (first: typeof fern): ReturnType<typeof fateOf> => ({
+      ...upper,
+      size: 2,
+      steps: [first, first, first, plate, plate].map((air, i) => ({
+        h: 3000 - i * 50,
+        air,
+        r: 0.2 + i * 0.2,
+        melt: 0,
+      })),
+    });
+    expect(shapeOf(with_(fern), 4)).toBe("tip");
+    expect(shapeOf(with_(plate), 4)).toBe("plate");
+    expect(layerLine(with_(fern), 2800)).toBe(ja.falling.layer.tip);
+  });
+  it("枝が伸びたと書いた手紙に、「六角のまま」とは続けない", () => {
+    const [branch, plate] = [[ja.letter.layer.fern[1], ja.letter.layer.sector[1]], ja.letter.layer.plate[1]];
+    let tips = 0;
+    for (const body of [nagaoka, paris]) {
+      for (const levels of toHours(body.hourly, body.hourly.time.length)) {
+        const texts = levels ? letter(fateOf({ levels, ground: 30 })).map((l) => l.text) : [];
+        const first = texts.findIndex((x) => branch.includes(x));
+        expect(first >= 0 && texts.indexOf(plate) > first, texts.join("")).toBe(false);
+        tips += Number(texts.includes(ja.letter.layer.tip[1]));
+      }
+    }
+    expect(tips).toBeGreaterThan(0);
+  });
+  it("10 分に少しでも足りなければ「十分足らず」", () => {
+    expect(duration(599)).toBe(ja.measure.underTenMinutes);
+    expect(duration(601)).not.toBe(ja.measure.underTenMinutes);
+  });
+  it("融けかけても、また凍る空気に入れば「融けはじめる」とは言わない", () => {
+    const h = upper.steps[20].h;
+    const air = upper.steps[20].air;
+    const at = (wet: number): string =>
+      layerLine({ ...upper, steps: upper.steps.map((s) => ({ ...s, melt: 0.2, air: { ...air, wet } })) }, h);
+    expect(at(1)).toBe(ja.falling.layer.melting);
+    expect(at(-3)).not.toBe(ja.falling.layer.melting);
   });
 });
 

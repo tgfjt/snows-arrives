@@ -2,7 +2,7 @@
   import type { Fate } from "../core/fate.ts";
   import { css, hourColour } from "../core/strip.ts";
   import { ending } from "../core/letter.ts";
-  import { dateWord, hourWord, local } from "./time.ts";
+  import { dateWord, hourWord, local, yearWord } from "./time.ts";
   import { t } from "../text/index.ts";
 
   interface Props {
@@ -32,12 +32,18 @@
   const said = $derived.by(() => {
     const f = fates[index];
     const l = at(index);
+    // now は時刻ではなく、この一週間の何番目がいまか
+    const date = `${l.year === at(now).year ? "" : yearWord(l)}${dateWord(l)}`;
     return {
-      moment: t("date.momentWithWeekday", { date: dateWord(l), weekday: l.week, hour: hourWord(l.hour) }),
+      moment: t("date.momentWithWeekday", {
+        date,
+        weekday: l.week,
+        hour: hourWord(l),
+      }),
       ending: f ? ending(f.ending) : t("status.noRecord"),
       spoken: t("calendar.value", {
-        date: dateWord(l),
-        hour: hourWord(l.hour),
+        date,
+        hour: hourWord(l),
         ending: f ? ending(f.ending) : t("calendar.noRecord"),
       }),
     };

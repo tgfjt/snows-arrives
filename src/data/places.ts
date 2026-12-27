@@ -1,4 +1,5 @@
 import zones from "./zones.json";
+import type { Sky } from "../core/sky.ts";
 import { SNOWLAND_TEXT, t } from "../text/index.ts";
 
 export interface Place {
@@ -95,19 +96,68 @@ export function parseCoords(text: string): Place | null {
   };
 }
 
-export function nearestZone({ places, zones: names }: Gazetteer, lat: number, lon: number): string | undefined {
+/** いちばん近い町と、そこまでの距離 km */
+export function nearestTown(
+  { places, zones: names }: Gazetteer,
+  lat: number,
+  lon: number,
+): { name: string; tz: string; km: number } | null {
   const rad = Math.PI / 180;
   let best = -2;
-  let zone = -1;
-  for (const [, , a, o, z] of places) {
+  let hit: Gazetteer["places"][number] | null = null;
+  for (const town of places) {
+    const [, , a, o] = town;
     const near =
       Math.sin(a * rad) * Math.sin(lat * rad) + Math.cos(a * rad) * Math.cos(lat * rad) * Math.cos((o - lon) * rad);
     if (near > best) {
       best = near;
-      zone = z;
+      hit = town;
     }
   }
-  return names[zone];
+  return hit && { name: hit[0], tz: names[hit[4]], km: Math.acos(Math.min(1, best)) * 6371 };
+}
+
+/** 位置情報の許可を求め、およそ 1km に丸めた場所を返す。名は近くの町から取り、離れていれば緯度と経度にする */
+export async function locatePlace(): Promise<Place> {
+  const { coords } = await new Promise<GeolocationPosition>((done, fail) => {
+    navigator.geolocation.getCurrentPosition(done, fail, { timeout: 10_000, maximumAge: 600_000 });
+  });
+  const lat = Math.round(coords.latitude * 100) / 100;
+  const lon = Math.round(coords.longitude * 100) / 100;
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  try {
+    gazetteer ??= load();
+    const town = nearestTown(await gazetteer, lat, lon);
+    return { name: town && town.km < 20 ? t("places.near", { name: town.name }) : bearing(lat, lon), lat, lon, tz };
+  } catch {
+    gazetteer = null;
+    return { name: bearing(lat, lon), lat, lon, tz };
+  }
+}
+/** 届いた空や見本の空の場所。時刻は、いちばん近い町の時計で読む */
+export async function placeOf(sky: Pick<Sky, "name" | "lat" | "lon" | "ground">): Promise<Place> {
+  const { name, lat, lon, ground } = sky;
+  // 南極点のように町から遠い土地は、決めてある時間帯を使う
+  const known = SNOWLANDS.find((p) => Math.abs(p.lat - lat) < 0.01 && Math.abs(p.lon - lon) < 0.01);
+  if (known) {
+    return { ...known, name };
+  }
+  try {
+    gazetteer ??= load();
+    const tz = nearestTown(await gazetteer, lat, lon)?.tz;
+    return { name, lat, lon, ground, tz: tz ?? "UTC" };
+  } catch {
+    gazetteer = null;
+    return { name, lat, lon, ground, tz: Intl.DateTimeFormat().resolvedOptions().timeZone };
+  }
+}
+/** 位置がわからなかった理由を、言葉にする */
+export function locateTrouble(error: unknown): string {
+  if (!("geolocation" in navigator)) {
+    return t("places.locateUnavailable");
+  }
+  const denied = error instanceof GeolocationPositionError && error.code === error.PERMISSION_DENIED;
+  return t(denied ? "places.locateDenied" : "places.locateFailed");
 }
 
 export async function searchPlaces(text: string, limit = 8): Promise<Array<Place>> {
@@ -116,7 +166,7 @@ export async function searchPlaces(text: string, limit = 8): Promise<Array<Place
     // 時刻は、いちばん近い町の時計で読む。一覧が読めなければ端末の時計のまま
     try {
       gazetteer ??= load();
-      return [{ ...coords, tz: nearestZone(await gazetteer, coords.lat, coords.lon) ?? coords.tz }];
+      return [{ ...coords, tz: nearestTown(await gazetteer, coords.lat, coords.lon)?.tz ?? coords.tz }];
     } catch {
       gazetteer = null;
       return [coords];

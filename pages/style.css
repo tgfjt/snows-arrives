@@ -70,6 +70,10 @@ button:disabled {
   pointer-events: none;
   color: var(--ink-low);
 }
+/* 輪が高さの文字にかからないように、矢印で読んでいるあいだは消す。高さの表示と結晶の変化が、選ばれている印になる */
+.landed.reading .handle {
+  outline-color: transparent;
+}
 .flight {
   position: fixed;
   z-index: 5;
@@ -391,6 +395,7 @@ nav a:hover,
   font-weight: 500;
 }
 .failed p {
+  word-break: auto-phrase;
   margin: 0 0 20px;
 }
 .failed div {

@@ -20,6 +20,7 @@
     scale: number;
   }
   let columns = $state.raw<Array<Column> | null>(null);
+  let failed = $state(false);
 
   function columnOf(s: Specimen): Array<Column> {
     const got = unpack(s.code);
@@ -36,33 +37,41 @@
         sky: gradient(strip),
         ink: inkOn(luminance(colourAt(strip, 1))),
         date: `${l.year === new Date().getFullYear() ? "" : yearWord(l)}${dateWord(l)}`,
-        hour: hourWord(l.hour),
+        hour: hourWord(l),
         ending: said,
         // 結晶どうしの大きさの比は、実物のまま
         scale: Math.min(1, 0.3 + s.size / 3.4),
       },
     ];
   }
+  const load = () =>
+    void specimens.all().then(
+      (list) => {
+        columns = list.flatMap(columnOf);
+        failed = false;
+      },
+      () => (failed = true),
+    );
   onMount(() => {
-    const load = () =>
-      void specimens.all().then(
-        (list) => (columns = list.flatMap(columnOf)),
-        () => (columns = []),
-      );
     load();
     addEventListener("pageshow", load);
     return () => removeEventListener("pageshow", load);
   });
 </script>
 
-<main class={{ none: columns?.length === 0 }}>
+<main class={{ none: failed || columns?.length === 0 }}>
   <header>
     <a href="/">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg>{t("box.back")}
     </a>
     <h1>{t("box.title")}</h1>
   </header>
-  {#if columns?.length === 0}
+  {#if failed}
+    <div class="empty">
+      <p role="alert">{t("box.failed")}</p>
+      <button class="capsule" onclick={load}>{t("failed.retry")}</button>
+    </div>
+  {:else if columns?.length === 0}
     <div class="empty">
       <i aria-hidden="true"></i>
       <p>

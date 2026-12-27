@@ -53,7 +53,8 @@ export async function fromApi(place: Place, start: number, now: number, signal: 
   url.searchParams.set("latitude", String(place.lat));
   url.searchParams.set("longitude", String(place.lon));
   url.searchParams.set("hourly", vars().join(","));
-  url.searchParams.set("models", "gfs_seamless");
+  // 北米だけ別の細かい予報が混ざる gfs_seamless ではなく、S3 と同じ GFS 0.25 度に限る
+  url.searchParams.set("models", "gfs025");
   url.searchParams.set("start_date", day(start));
   url.searchParams.set("end_date", day(start + HOURS - 1));
   url.searchParams.set("timeformat", "unixtime");
@@ -66,12 +67,14 @@ export async function fromApi(place: Place, start: number, now: number, signal: 
   if (!body.hourly || !time || typeof time[0] !== "number") {
     throw new Error("Open-Meteo: 形が違う");
   }
-  const hours = toHours(body.hourly, time.length);
+  // API は UTC の日付でしか返さない。頼んだ時刻から始まるように、先の端を落とす
+  const early = Math.max(0, start - Math.round(time[0] / 3600));
+  const hours = toHours(body.hourly, time.length).slice(early, early + HOURS);
   if (hours.every((h) => h === null)) {
     throw new Error("Open-Meteo: 空が空");
   }
   return {
-    start: Math.round(time[0] / 3600),
+    start: Math.round(time[0] / 3600) + early,
     ground: Math.max(0, Math.round(body.elevation ?? 0)),
     hours,
     via: "api",
@@ -132,7 +135,7 @@ export interface Asked {
   stale: boolean;
 }
 
-const keyOf = (place: Place, start: number): string => `${place.lat.toFixed(2)},${place.lon.toFixed(2)},${start}`;
+const keyOf = (place: Place, start: number): string => `${place.lat.toFixed(2)},${place.lon.toFixed(2)},${start},2`;
 
 /** ある日（既定は今日）を含む 8 日ぶんの空を取り寄せる。 */
 export async function askSky(place: Place, date: number | null, onProgress?: (u: number) => void): Promise<Asked> {

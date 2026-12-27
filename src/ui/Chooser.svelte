@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { searchPlaces, SNOWLANDS } from "../data/places.ts";
+  import { locatePlace, locateTrouble, searchPlaces, SNOWLANDS } from "../data/places.ts";
   import type { Place } from "../data/places.ts";
   import type { Fate } from "../core/fate.ts";
   import { pieces, t } from "../text/index.ts";
@@ -88,29 +88,16 @@
     }
   }
 
-  function locate() {
+  async function locate() {
     trouble = "";
-    if (!("geolocation" in navigator)) {
-      trouble = t("places.locateUnavailable");
-      return;
-    }
     locating = true;
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        locating = false;
-        onplace({
-          name: t("places.located"),
-          lat: Math.round(coords.latitude * 100) / 100,
-          lon: Math.round(coords.longitude * 100) / 100,
-          tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        });
-      },
-      (e) => {
-        locating = false;
-        trouble = e.code === e.PERMISSION_DENIED ? t("places.locateDenied") : t("places.locateFailed");
-      },
-      { timeout: 10_000, maximumAge: 600_000 },
-    );
+    try {
+      onplace(await locatePlace());
+    } catch (error) {
+      trouble = locateTrouble(error);
+    } finally {
+      locating = false;
+    }
   }
 
   function pickDate(value: string) {
@@ -184,7 +171,7 @@
       {/if}
     {:else}
       <div class="locate">
-        <button class="here" onclick={locate} disabled={locating}>
+        <button class="here" onclick={() => void locate()} disabled={locating}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 4.5 4.5 11l6.6 1.9L13 19.5z" /></svg>
           {t(locating ? "places.locating" : "places.locate")}
         </button>

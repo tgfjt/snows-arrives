@@ -20,11 +20,21 @@ export async function mockSky(page, id = "tokyo", { delay = 0, status = 200, bod
           : Math.abs(lat - 43.1) < 0.2
             ? "sapporo"
             : id;
+    // 過去の日を頼まれたら、本物の API と同じく、頼まれた UTC の日の 0 時から始まる時刻を付けて返す
+    const past = url.hostname.startsWith("historical");
+    const from = Date.parse(url.searchParams.get("start_date")) / 1000;
+    const sky = () => {
+      const json = JSON.parse(fs.readFileSync(path.join(dir, `${pick}.json`), "utf8"));
+      if (past) {
+        json.hourly.time = json.hourly.time.map((_, i) => from + i * 3600);
+      }
+      return JSON.stringify(json);
+    };
     await r.fulfill({
       status,
       contentType: "application/json",
       headers: { "access-control-allow-origin": "*" },
-      body: body ?? fs.readFileSync(path.join(dir, `${pick}.json`), "utf8"),
+      body: body ?? sky(),
     });
   });
   await page.route(/openmeteo\.s3/, (r) => r.abort());

@@ -20,6 +20,7 @@ export interface Local {
   month: number;
   day: number;
   hour: number;
+  minute: number;
   week: string;
 }
 export function local(unix: number, offset: number): Local {
@@ -29,16 +30,19 @@ export function local(unix: number, offset: number): Local {
     month: d.getUTCMonth() + 1,
     day: d.getUTCDate(),
     hour: d.getUTCHours(),
+    minute: d.getUTCMinutes(),
     week: lines("date.weekdays")[d.getUTCDay()],
   };
 }
 
 /** 画面の日時は算用数字で書く。漢数字は手紙の中だけ */
-export function hourWord(h: number): string {
-  if (h % 12 === 0) {
-    return t(h === 0 ? "date.midnight" : "date.noon");
+export function hourWord({ hour: h, minute }: Pick<Local, "hour" | "minute">): string {
+  const plain = t(h < 12 ? "date.morning" : "date.afternoon", { hour: h % 12 });
+  // 時差に 30 分や 45 分のつく土地では、正時の空が半端な時刻になる
+  if (minute > 0) {
+    return t("date.withMinutes", { hour: plain, minutes: minute });
   }
-  return t(h < 12 ? "date.morning" : "date.afternoon", { hour: h % 12 });
+  return h % 12 === 0 ? t(h === 0 ? "date.midnight" : "date.noon") : plain;
 }
 
 export const yearWord = (l: Local): string => t("date.year", { year: l.year });
@@ -61,6 +65,8 @@ export function dayWord(l: Local, today: Local): string {
 }
 
 /** 日付と時刻をつないだ言いかた */
-export const momentWord = (l: Local): string => t("date.moment", { date: dateWord(l), hour: hourWord(l.hour) });
+export const momentWord = (l: Local): string => t("date.moment", { date: dateWord(l), hour: hourWord(l) });
 export const fullMomentWord = (l: Local): string =>
-  t("date.momentWithYear", { year: yearWord(l), date: dateWord(l), hour: hourWord(l.hour) });
+  t("date.momentWithYear", { year: yearWord(l), date: dateWord(l), hour: hourWord(l) });
+/** 今年でなければ、年も言う */
+export const momentIn = (l: Local, year: number): string => (l.year === year ? momentWord(l) : fullMomentWord(l));

@@ -83,6 +83,8 @@ const steps = {
     await p.waitForTimeout(250);
   },
   text: (p, sel) => p.locator(sel).first().innerText(),
+  /** 題の下の日時。間隔のための空白は除く */
+  when: async (p) => (await steps.text(p, ".moment")).replaceAll(/\s/g, ""),
 };
 
 /** 画面の部品どうしが重ならず、外にも出ていないこと */
@@ -151,6 +153,27 @@ async function fits(t, sizes) {
       await p.keyboard.press("ArrowDown");
     }
     await p.waitForTimeout(500);
+    const ring = await p.evaluate(() => {
+      const e = document.querySelector(".handle");
+      const c = e.getBoundingClientRect();
+      const shown = !/, 0\)$|transparent/.test(getComputedStyle(e).outlineColor);
+      return (
+        shown &&
+        [...document.querySelectorAll(".gauge p")].some((q) => {
+          // 段落の箱は字より広いので、字そのものの場所を測る
+          const words = document.createRange();
+          words.selectNodeContents(q);
+          const b = words.getBoundingClientRect();
+          const x = c.left + c.width / 2;
+          const y = c.top + c.height / 2;
+          const near = Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom));
+          return b.width > 0 && near < c.width / 2 + 6;
+        })
+      );
+    });
+    if (ring) {
+      t.fail(`${w}x${h} 選択の輪が、高さの表示にかかる`);
+    }
     await check("読む", [".letter .text p", ".letter button", ".gauge"]);
     await p.close();
   }
@@ -173,11 +196,11 @@ const walks = {
     await p.waitForFunction(() => scrollY > 200, null, { timeout: 15_000 });
     await p.locator(".hint.on").waitFor({ timeout: 20_000 });
     await p.waitForTimeout(9000);
-    const a = await y(p);
-    await p.waitForTimeout(4000);
-    const speed = ((await y(p)) - a) / 4;
-    t.note(`${speed.toFixed(1)}px/s`);
-    ok(speed > 0.5 && speed < 8, `本物の速さではない ${speed}`);
+    const from = [await height(p), await p.evaluate(() => performance.now())];
+    await p.waitForTimeout(12_000);
+    const speed = (from[0] - (await height(p))) / (((await p.evaluate(() => performance.now())) - from[1]) / 1000);
+    t.note(`${speed.toFixed(2)}m/s`);
+    ok(speed > 0.45 && speed < 0.75, `本物の速さ（秒速 0.6m）ではない ${speed}`);
   },
   async 手を離すとすべてが同時に静まる(t) {
     const p = await t.open({ motion: true, sky: "nagaoka", w: 800, h: 560 });
@@ -290,9 +313,9 @@ const walks = {
     const b = p.locator(".acts .capsule").first();
     await b.click();
     await p.getByRole("link", { name: boxWith("1") }).waitFor();
-    await p.waitForTimeout(1200);
     eq(await b.getAttribute("aria-pressed"), "true", "収めた印");
-    eq(await p.locator(".flight").count(), 0, "飛んだ写しが残る");
+    // 写しは飛び終えたら消える。描画の遅い機械では、終わりの知らせも遅れる
+    await p.locator(".flight").waitFor({ state: "detached", timeout: 8000 });
     await t.shot(p, "kept");
     await b.click();
     await p.getByRole("button", { name: ja.notice.undo }).click();
@@ -306,6 +329,7 @@ const walks = {
     await one.click();
     await steps.ready(p);
     eq(await p.locator(".letter .text").innerText(), letter, "標本の手紙が違う");
+    eq(await p.getByText(ja.status.received).count(), 0, "自分の標本を、届いた空と言っている");
     await steps.at(p, 2);
     eq(await p.locator(".acts .capsule").first().getAttribute("aria-pressed"), "true", "開いた標本が収めた印でない");
     await p.getByRole("button", { name: ja.letter.home }).click();
@@ -356,10 +380,37 @@ const walks = {
     const url = await p.evaluate(() => navigator.clipboard.readText());
     const q = await t.open({ url, mock: { status: 500 } });
     eq(await q.locator(".letter .text").innerText(), letter, "届いた空の手紙が違う");
-    ok((await steps.text(q, ".where")).includes(ja.status.received), "届いた雪の印");
+    ok((await steps.text(q, ".where")).includes(ja.status.received), "届いた空の印");
     await t.shot(q, "received");
     const broken = await t.open({ url: url.slice(0, -6), raw: true });
     await broken.getByText(ja.notice.brokenLinkAtOpen).waitFor();
+  },
+  async いまいる場所へ戻る(t) {
+    const from = await t.open({ sky: "nagaoka", hour: 120, permissions: ["clipboard-read", "clipboard-write"] });
+    await steps.at(from, 2);
+    await from.getByRole("button", { name: ja.tools.send }).click();
+    await from.getByText(ja.notice.copied).waitFor();
+    const url = await from.evaluate(() => navigator.clipboard.readText());
+    // 前に選んだ場所を覚えていても、許されれば本当にいまいる場所へ行く
+    const p = await t.open({ permissions: ["geolocation"], geolocation: { latitude: 35.1709, longitude: 136.8815 } });
+    await p.evaluate(() =>
+      localStorage.setItem("place", JSON.stringify({ name: "札幌", lat: 43.06, lon: 141.35, tz: "Asia/Tokyo" })),
+    );
+    await p.goto(url);
+    await p.reload();
+    await steps.ready(p);
+    await steps.at(p, 2);
+    await p.getByRole("button", { name: ja.letter.home }).click();
+    await p.getByRole("heading", { name: above(ja.places.near.replace("{name}", "名古屋")) }).waitFor();
+    // 断られたら、わけを伝えて、時間帯からの推定だと示す
+    const q = await t.open({ url });
+    await steps.at(q, 2);
+    await q.getByRole("button", { name: ja.letter.home }).click();
+    await q.getByText(ja.places.locateDenied).waitFor();
+    await steps.ready(q);
+    const where = await steps.text(q, ".where");
+    ok(where.includes(above("東京")), `推定の街へ行かない ${where}`);
+    await t.shot(q, "home-denied");
   },
   async 写せないとき(t) {
     const p = await t.open({
@@ -429,24 +480,106 @@ const walks = {
     eq(t.asked.at(-1).includes("latitude=45.41"), false, "許可なしに位置を使った");
     await q.locator(".where").click();
     await q.getByRole("button", { name: ja.places.locate }).click();
-    await q.getByRole("heading", { name: above(ja.places.located) }).waitFor();
+    // 名は、人に送っても意味の通る「町の名＋付近」か、緯度と経度になる
+    await q.getByRole("heading", { name: like(above(ja.places.near), "北緯45.4") }).waitFor();
     for (let i = 0; i < 50 && !t.asked.at(-1).includes("latitude=45.41"); i++) {
       await q.waitForTimeout(100);
     }
     ok(t.asked.at(-1).includes("latitude=45.41&longitude=141.68"), "丸めた位置で尋ねていない");
+    const n = await t.open({ permissions: ["geolocation"], geolocation: { latitude: 35.1709, longitude: 136.8815 } });
+    await n.locator(".where").click();
+    await n.getByRole("button", { name: ja.places.locate }).click();
+    const nagoya = above(ja.places.near.replace("{name}", "名古屋"));
+    await n.getByRole("heading", { name: nagoya }).waitFor();
+    await steps.ready(n);
+    await n.waitForTimeout(500);
+    await t.shot(n, "located");
   },
   async 日付を選ぶ(t) {
     const p = await t.open({});
     await p.locator(".where").click();
+    ok(!/\d年/.test(await p.locator(".week p").innerText()), "今年の空に年が付いている");
     await p.getByLabel(ja.places.date).fill("2024-01-20");
     await p.waitForTimeout(1500);
     ok(
       t.asked.at(-1).includes("historical-forecast-api") && t.asked.at(-1).includes("start_date=2024-01-19"),
       `過去の空を尋ねていない ${t.asked.at(-1)}`,
     );
-    await p.locator(".where").click();
-    await p.getByRole("button", { name: ja.places.dateReset }).click();
     await steps.ready(p);
+    // 選んだ日の 0 時台から始まり、今年でなければ年も出る
+    const day = await steps.when(p);
+    ok(day.startsWith("2024年1月20日"), `選んだ日ではない ${day}`);
+    await p.locator(".where").click();
+    await p.waitForTimeout(500);
+    ok((await p.locator(".week p").innerText()).includes("2024年"), "過去の空に年がない");
+    await t.shot(p, "past-date");
+    await p.getByRole("button", { name: ja.places.dateReset }).click();
+    await p.waitForFunction(() => !document.querySelector(".moment")?.innerText.includes("2024"));
+    await steps.ready(p);
+    // NOW は東京の 12 月 26 日 8 時台。雪がなくても、本当のいまを開く
+    const now = await steps.when(p);
+    ok(now.includes("12月26日") && now.includes("午前8時"), `いまに戻らない ${now}`);
+  },
+  async 時差が半端な土地(t) {
+    const store = { name: "カトマンズ", lat: 27.7, lon: 85.32, tz: "Asia/Kathmandu" };
+    const p = await t.open({ store, sky: "nagaoka" });
+    const when = await steps.when(p);
+    ok(/時45分/.test(when), `分がない ${when}`);
+    await p.locator(".where").click();
+    await p.getByLabel(ja.places.date).fill("2024-01-20");
+    await p.waitForFunction(() =>
+      document.querySelector(".moment")?.innerText.replaceAll(/\s/g, "").includes("2024年1月20日"),
+    );
+    await t.shot(p, "nepal");
+  },
+  async 届いた空から日付を選ぶ(t) {
+    const from = await t.open({
+      store: { name: "札幌", lat: 43.06, lon: 141.35, tz: "Asia/Tokyo" },
+      permissions: ["clipboard-read", "clipboard-write"],
+    });
+    await steps.at(from, 2);
+    await from.getByRole("button", { name: ja.tools.send }).click();
+    await from.getByText(ja.notice.copied).waitFor();
+    const url = await from.evaluate(() => navigator.clipboard.readText());
+    const p = await t.open({ url });
+    await p.locator(".where").click();
+    await p.getByLabel(ja.places.date).fill("2024-01-20");
+    await p.waitForFunction(() =>
+      document.querySelector(".moment")?.innerText.replaceAll(/\s/g, "").includes("2024年1月20日"),
+    );
+    ok((await steps.text(p, ".where")).includes(above("札幌")), "届いた空の場所ではなくなった");
+    ok(t.asked.at(-1).includes("latitude=43.06"), `札幌で尋ねていない ${t.asked.at(-1)}`);
+    await p.waitForFunction((s) => !document.querySelector(".where").innerText.includes(s), ja.status.received);
+  },
+  async 待つあいだの題(t) {
+    const p = await t.open({ sky: "nagaoka", hour: 120 });
+    await steps.at(p, 0.4);
+    await p.unroute(/open-meteo\.com/);
+    await p.route(/open-meteo\.com/, () => undefined);
+    await p.locator(".where").click();
+    await p.getByLabel(ja.places.search).fill("札幌");
+    await p.getByRole("button", { name: /^札幌/ }).first().click();
+    await p.waitForFunction((want) => document.title === want, above("札幌"));
+    t.note(await p.title());
+  },
+  async 標本箱を開けない(t) {
+    const p = await t.open({
+      url: `${base}box`,
+      raw: true,
+      init: () => {
+        const open = indexedDB.open.bind(indexedDB);
+        window.heal_ = () => (indexedDB.open = open);
+        indexedDB.open = () => {
+          throw new Error("no");
+        };
+      },
+    });
+    await p.getByText(ja.box.failed).waitFor();
+    eq(await p.getByText(ja.box.empty[0]).count(), 0, "読めないのに、ないと言っている");
+    await t.shot(p, "box-failed");
+    await p.evaluate(() => window.heal_());
+    await p.getByRole("button", { name: ja.failed.retry }).click();
+    await p.getByText(ja.box.empty[0]).waitFor();
   },
   async 音(t) {
     const p = await t.open({ sky: "nagaoka" });
@@ -463,6 +596,7 @@ const walks = {
     await t.shot(p, "failed");
     await p.locator(".failed button").nth(1).click();
     await steps.ready(p);
+    ok((await steps.text(p, ".where")).includes(ja.status.bundled), "見本の空なのに、そう言っていない");
     const m = await t.open({ mock: { status: 500 }, raw: true, w: 390, h: 844, touch: true });
     await m.getByText(ja.failed.title).waitFor({ timeout: 20_000 });
     await t.shot(m, "failed-mobile");
@@ -562,8 +696,7 @@ const walks = {
     await p.evaluate(() => document.activeElement.blur());
     await steps.at(p, 0);
     await p.keyboard.press("PageDown");
-    await p.waitForTimeout(500);
-    ok((await y(p)) > 100, "PageDown で落ちない");
+    await p.waitForFunction(() => scrollY > 100, null, { timeout: 5000 });
   },
   async 読み上げの検査(t) {
     for (const hour of [120, 184]) {
@@ -646,7 +779,12 @@ const walks = {
         Object.defineProperty(document, "hidden", { value: v, configurable: true });
         document.dispatchEvent(new Event("visibilitychange"));
       }, v);
-    const from = await height(p);
+    // 結晶がスクロールに追いついてから測る
+    let from = await height(p);
+    for (let was = Infinity; Math.abs(was - from) > 2;) {
+      await p.waitForTimeout(500);
+      [was, from] = [from, await height(p)];
+    }
     await hide(true);
     await p.waitForTimeout(300);
     const a = await p.evaluate(() => window.frames_);
@@ -749,7 +887,17 @@ const walks = {
       ok(like(ja.letter.ending[ending][1]).test(await p.locator(".letter .text").innerText()), ending);
       for (const f of [0.4, 0.9, 2]) {
         await steps.at(p, f);
+        const left = await p.evaluate(() => document.querySelector(".gauge")?.innerText ?? "");
+        ok(!like(ja.falling.remaining).test(left), `雪では着かないのに、着くまでの時間を言う ${left}`);
         await t.shot(p, `${ending}-${f}`);
+      }
+      if (ending === "rain") {
+        // 融けて着いた雪も、着いたあとは触れて読める
+        await steps.rest(p);
+        const c = await p.locator(".handle").boundingBox();
+        await p.mouse.move(c.x + c.width / 2 - 40, c.y + c.height / 2);
+        await p.mouse.move(c.x + c.width / 2, c.y + c.height / 2, { steps: 4 });
+        await p.locator("main.reading").waitFor();
       }
       await p.close();
     }

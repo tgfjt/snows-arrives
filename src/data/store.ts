@@ -24,6 +24,8 @@ function open(): Promise<IDBDatabase> {
     req.addEventListener("error", () => reject(req.error ?? new Error("indexedDB")));
     req.addEventListener("blocked", () => reject(new Error("indexedDB blocked")));
   });
+  // 失敗を覚えたままにせず、次に頼まれたら開き直す
+  opening.catch(() => (opening = null));
   return opening;
 }
 
