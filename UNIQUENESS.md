@@ -1,95 +1,45 @@
-# 似たアプリがあるかを調べた記録
+# 似たアプリの調査
 
-作り始める前の 2026 年 12 月 26 日に、同じものがすでにないかをインターネットで調べました。**その場所の、その時刻の空から雪の結晶を育て、一緒に地上まで落ちるアプリは、見つかりませんでした。**
+2026 年 12 月 26 日に調べました。同等のものは見つかりませんでした。見落としている可能性はあります。
 
-ただし、存在しないと言い切ることはできません。使ったのはアメリカ向けの検索エンジンなので、日本語の個人サイトや、公開されたばかりのアプリは見落としているかもしれません。
+## 近いもの
 
-## 近かったもの
+- [Rikka 六花](https://apps.apple.com/us/app/id6736791492) は、1 日に 1 つ、タップで結晶を育てる iPhone アプリです。
+- [Flake Maker](https://jutier.itch.io/flake-maker) は、気温と湿度を矢印キーで変えて結晶を育てます。
+- [necocen/snowflake](https://github.com/necocen/snowflake) は、入力した数値から結晶を計算します。計算方法は「頭上の雪」と同じです。
+- [Snowflake Simulator](https://scijinks.gov/about/k-12-education/ice-snow/snowflake-simulator) は、気温と湿度による結晶の形の違いを学ぶ教材です。
+- [Letters from the Sky](https://uaf.edu/news/archives/news-archives-2010-2021/animated-snowflakes-tell-the-story-of-creation.php) は、結晶の一生を描いた映像です。
+- [Windy のコミュニティの記事](https://community.windy.com/topic/43315/winter-weather-from-water-vapour-to-a-unique-snowflake) は、気温と結晶の形の関係を説明しています。
 
-雪の結晶を扱うアプリや作品は、いくつも見つかりました。違いは、結晶の形を何が決めるかにあります。
+「頭上の雪」は、選んだ場所と時刻の気象予報から結晶の形を計算します。結晶に触れると、その部分が育った高度と気温が分かります。
 
-- [Rikka 六花](https://apps.apple.com/us/app/id6736791492) は、1 日に 1 つ、タップで結晶を育てて集める iPhone アプリです。形は、天気ではなくタップで決まります
-- [Flake Maker](https://jutier.itch.io/flake-maker) は、気温と湿度を矢印キーで動かして結晶を育てます。気温と湿度は、使う人が決めます
-- [necocen/snowflake](https://github.com/necocen/snowflake) は、このアプリがもとにしたのと同じ計算方法を、ブラウザで試せるようにしたものです。形は、使う人が入れる数値で決まります
-- [NOAA SciJinks の Snowflake Simulator](https://scijinks.gov/about/k-12-education/ice-snow/snowflake-simulator) は、気温と湿度からどんな形の結晶になるかを示す教材です。実際の天気は使っていません
-- アラスカ大学の [Letters from the Sky](https://uaf.edu/news/archives/news-archives-2010-2021/animated-snowflakes-tell-the-story-of-creation.php) は、結晶の一生を描いた映像作品です。写真をもとに手で描いています
-- [Windy のコミュニティの記事](https://community.windy.com/topic/43315/winter-weather-from-water-vapour-to-a-unique-snowflake) は、気温によって結晶の形が変わることを説明しています。結晶を作る機能はありません
+## 比べた案
 
-「頭上の雪」では、結晶の形を決めるのは、人の操作ではなく実際の空の予報です。だから、どの枝についても、高度何メートル、何度の空気の中で伸びたのかを示せます。
+38 の案から 6 つを選んで調べました。
 
-## ほかに考えた案
+- 雪の結晶: 採用しました。
+- 半年分の太陽の軌跡を写真のように描く案: [tlohde/solarigraphy](https://codeberg.org/tlohde/solarigraphy) がほぼ同じものでした。
+- 自分と同い年の木の年輪を描く案: 年輪は 1 年に 1 本しか増えないので、また開く理由が弱いと考えました。
+- 吸った空気が 3 日前にあった場所を示す案: [Air Tracker](https://edf.org/air-tracker-mapping-local-air-pollution)、[HYSPLIT](https://www.ready.noaa.gov/READYtransp.php)、[METEX](https://db.cger.nies.go.jp/ged/metex/ja/trajectory.html) で調べられます。
+- 浜に着いた波が生まれた嵐を示す案: 試作すると、同じ波の計算結果が 2,671km から 20,073km までばらつきました。
+- 夜明けに開く手紙の案: [Moon Post Service](https://hunted.space/product/moon-post-service)、[Sunset Messages](https://www.producthunt.com/products/sunset-messages/launches)、[Sunrise/Sunset](https://whitney.org/media/44016) が近いものでした。
 
-全部で 38 の案を出し、そのうち 6 つを詳しく調べました。「頭上の雪」以外の 5 つをやめた理由は、次のとおりです。
+## 雪の結晶を選んだ理由
 
-**ソラリグラフィ。** 半年間シャッターを開けたままの写真に写る太陽の軌跡を、実際の天気から描く案です。[tlohde/solarigraphy](https://codeberg.org/tlohde/solarigraphy) が、同じ気象データを使ってほとんど同じ絵を描いていました。
+9 か所の 8 日分の予報で試作し、次のことが分かりました。
 
-**同い年の木の年輪。** 自分が生まれた場所の気象で育った木の年輪を描く案です。同じものは見つかりませんでした。けれど、年輪は 1 年に 1 本しか増えないので、一度見たら、また開く理由がありません。近いものに [UCAR の Tree Rings Simulation](https://scied.ucar.edu/interactive/tree-ring) と [generative-tree-rings](https://awesome.ecosyste.ms/projects/github.com%2Fdavidhampgonsalves%2Fgenerative-tree-rings) がありました。
+- 同じ場所でも、6 時間後には別の形になりました。
+- 十勝岳では、8 日間ずっと雪が地上に届きました。
+- 東京では、雪が届く時間、雨になる時間、途中で消える時間、雪ができない時間がありました。
+- シンガポールでは、高度 12km で雪ができ、5km で雨になりました。
 
-**この息はどこから来たか。** いま吸った空気が、3 日前にどこにあったかをたどる案です。[Air Tracker](https://edf.org/air-tracker-mapping-local-air-pollution)、[HYSPLIT](https://www.ready.noaa.gov/READYtransp.php)、[国立環境研究所の METEX](https://db.cger.nies.go.jp/ged/metex/ja/trajectory.html) で、すでに調べられます。
+開くたびに違う結晶が見られるので、この案を選びました。
 
-**この波が生まれた場所。** いま浜に着いた波が、どこの嵐で生まれたかを計算する案です。近いものは [Stormsurf の計算表](https://stormsurf.com/page2/papers/calculator/about.shtml) くらいだったので、試作しました。ところが、相模湾の沖の予報データで計算すると、同じ波のはずなのに、嵐までの距離が 2,671km から 20,073km までばらつきました。これでは「この波はここで生まれた」と正直に言えません。
+## 検索した言葉
 
-**夜明けにだけ開く手紙。** 受け取った人の場所で夜が明けると読めるようになる手紙です。[Moon Post Service](https://hunted.space/product/moon-post-service)、[Sunset Messages](https://www.producthunt.com/products/sunset-messages/launches)、ホイットニー美術館の [Sunrise/Sunset](https://whitney.org/media/44016) など、似た考えのものがありました。
+「…」は省略した部分です。
 
-## 「頭上の雪」に決めた理由
-
-いちばん心配だったのは、実際の空のデータを入れたとき、場所や日によって違う、美しい結晶が本当にできるかでした。そこで、9 か所の 8 日分の予報データを使って試作しました。
-
-- 同じ場所でも、6 時間違うと別の形になりました
-- 北海道の十勝岳では、8 日間ずっと雪が地上に届きました
-- 東京では、雪が届く日、雨になる日、途中で消える日、雪のできない時間がありました
-- シンガポールでは、高さ 12km で雪が生まれ、5km で雨になりました
-
-空が変われば結晶も変わり、触れた枝がどこで育ったかも答えられます。毎日開く理由があり、リンクで空をそのまま渡せるので、ブラウザで動くアプリにする意味もあります。この案を選びました。
-
-## 出した案のすべて
-
-初めの 10 個は、だれでも思いつくものとして外しました。
-
-1. 世界の鳥の声の地図
-2. 月齢
-3. 七十二候の暦
-4. 星図
-5. 雨音ジェネレーター
-6. 植物の同定
-7. 育てる庭
-8. 夕焼け予報
-9. 潮時計
-10. 風の地図
-11. 富士山の影がいま落ちている場所
-12. 地球を一周する夜明けの鳥の声を追いかける
-13. URL が種になり、人から人へ渡るたびに花が変わる
-14. 現実の日照で少しずつ日焼けしていくページ(日光写真)
-15. 好きな場所・期間に「半年露光のピンホール缶」を仕掛け、実際の天気で太陽の軌跡を焼く(ソラリグラフィ)
-16. 落ち葉を川に流して海まで追う
-17. いま浜に着いた波が、いつどこの嵐で生まれたかを逆算する
-18. 掌の日光が太陽を出たときの話
-19. 複数の画面が蛍のように同期する
-20. 17年に一度しか開かない蝉のページ
-21. 虫の声から気温を読む
-22. 誕生日の星の光
-23. 遠い町の風で鳴る風鈴
-24. 地面の向こう側の空
-25. 生まれた場所の実際の気象で育った、自分と同い年の木の年輪
-26. 頭上の実際の空で育つ雪の結晶
-27. 草木染めの色が季節で変わる配色帳
-28. 開いていないタブに苔が生える
-29. 超音波(コウモリ)を聞こえる高さに下ろす
-30. 地磁気で鳴る弦
-31. 空の青さの尺度(シアノメーター)
-32. 地面越しの夕日
-33. 今夜、頭上を渡る鳥
-34. 手を叩いて谷の広さを測る
-35. 木漏れ日(太陽の像)を机に落とす
-36. 大気散乱から決まる、この瞬間の空の色の名前
-37. いま吸った息が3日前にいた場所
-38. 夜明けにだけ開く手紙(リンク)
-
-## 検索に使った言葉
-
-記録のため、検索したときの言葉をそのまま残します。「…」は、長いので省いた部分です。
-
-### 頭上の雪
+### 雪の結晶
 
 - `snowflake simulator real weather data your location atmosphere temperature humidity crystal grows`
 - `what snow crystal is forming above you right now app upper air sounding Nakaya diagram`
@@ -106,7 +56,7 @@
 - `reddit snowflake that would fall at your house simulated from temperature and humidity aloft`
 - `Setapp OR "Mac App Store" snow crystal growth simulator live atmosphere`
 
-### ソラリグラフィ
+### 半年分の太陽の軌跡
 
 - `solargraphy simulator web app sun trails pinhole can virtual`
 - `generate solargraph from historical weather data cloud cover any location`
@@ -118,7 +68,7 @@
 - `reddit solargraphy simulate …`
 - `Campbell-Stokes sunshine recorder digital simulation website …`
 
-### 同い年の木の年輪
+### 自分と同い年の木の年輪
 
 - `tree rings of your life generated from climate data birthplace birthday`
 - `virtual tree growth ring simulator real weather data …`
@@ -130,7 +80,7 @@
 - `Hacker News "tree rings" generator …`
 - `Vaganov-Shashkin model online interactive …`
 
-### この息はどこから来たか
+### 吸った空気が 3 日前にあった場所
 
 - `where did the air you are breathing come from interactive back trajectory`
 - `HYSPLIT back trajectory consumer app`
@@ -141,7 +91,7 @@
 - `reddit website shows where your air was days ago`
 - `where does this rain come from moisture source tracking interactive …`
 
-### この波が生まれた場所
+### 浜に着いた波が生まれた嵐
 
 - `where was this wave born swell origin storm interactive website from beach`
 - `swell tracker backtrack storm source app`
@@ -152,7 +102,7 @@
 - `Hacker News wave traveled across Pacific visualization …`
 - `App Store wave origin swell travel storm distance …`
 
-### 夜明けにだけ開く手紙
+### 夜明けに開く手紙
 
 - `website that only opens at sunrise your location`
 - `message unlocks at sunset or moonrise app …`

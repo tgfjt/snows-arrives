@@ -32,4 +32,4 @@ pnpm run preview
 - 晴れた日は、結晶が表示されないことがあります。
 - 予報の値は約 25km 四方ごとに 1 つなので、近くの山と谷が同じ天気になります。
 - 高さが 600px 未満の画面では、地上に着いた結晶が小さくなります。
-- 動作を確認したブラウザは Chromium だけです。Safari、Firefox、スマートフォンの実機での確認はこれからです。
+- 動作を確認したブラウザは Chromium だけです。Safari、Firefox、スマートフォン、Open-Meteo の API との通信、音、VoiceOver の確認はこれからです。手順は [NEEDS_HUMAN.md](NEEDS_HUMAN.md) にあります。
