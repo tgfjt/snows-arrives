@@ -15,8 +15,8 @@ void main(){
   float r=p.y/.8660254,q=p.x-r*.5;vec2 b=floor(vec2(q,r));
   float sum=0.,on=0.,ridge=0.,t=0.,ghost=0.;
   /* 小さいうちは格子の目が見えないように、広めにならす */
-  float k2=mix(.44,.62,smoothstep(12.,40.,uSpan));
-  int wide=uSpan<40.?2:1;
+  float k2=mix(.24,.62,smoothstep(15.,36.,uSpan));
+  int wide=uSpan<24.?3:uSpan<40.?2:1;
   for(int i=-wide;i<=wide+1;i++)for(int j=-wide;j<=wide+1;j++){
     vec2 c=b+vec2(i,j);vec2 e=vec2(c.x+c.y*.5,c.y*.8660254)-p;
     float w=exp(-dot(e,e)*k2);ivec2 k=ivec2(c)+250;
@@ -54,7 +54,7 @@ precision highp float;precision highp sampler2D;
 uniform sampler2D uField,uStrip,uAir,uFog;
 uniform vec2 uView,uCentre,uLight;
 uniform vec3 uGlow,uLit,uShade;
-uniform float uDpr,uHalf,uCell,uSize,uSpin,uAt,uSee,uFlow,uStreak,uDay,uRead,uReading,uSteps,uMelt,uAlive,uPlate,uSway,uCells,uGround,uHill,uPuff,uWarm;uniform vec3 uSun;
+uniform float uDpr,uHalf,uCell,uSize,uSpin,uAt,uSee,uFlow,uStreak,uDay,uRead,uReading,uSteps,uMelt,uAlive,uPlate,uSway,uCells,uGround,uHill,uPuff,uWarm,uDawn,uSpark;uniform vec3 uSun;
 uniform vec4 uText[3];
 out vec4 o;
 ${NOISE}
@@ -70,8 +70,16 @@ vec3 air(vec2 px){
   vec4 s=strip(at(px));vec4 f=texture(uFog,vec2(px.x,uView.y-px.y)/uView);
   float d=smoothstep(.6-.42*s.a,.76-.3*s.a,f.r)*smoothstep(.02,.3,s.a);
   float lit=clamp(f.g,0.,1.);
-  vec3 shade=s.rgb*mix(.56,.6,uDay),bright=s.rgb*1.8+uGlow*vec3(.7,.95,1.2)*mix(.014,.075,uDay);
+  vec3 shade=s.rgb*mix(.56,.6,uDay),bright=s.rgb*mix(1.8,1.5,uDawn)+uGlow*mix(vec3(.7,.95,1.2),vec3(1.12,.74,.84),uDawn)*mix(.014,.075,uDay);
   vec3 c=mix(s.rgb*(1.-.16*s.a),mix(shade,bright,smoothstep(.2,.85,lit)),d*.92);
+  /* 手前を流れる雲。奥の雲より大きく、速く、うすい */
+  vec2 q=vec2(px.x,uView.y-px.y)/uView;vec4 g=texture(uFog,(q-.5)*.5+.5);
+  float near=smoothstep(.56-.2*s.a,.8-.2*s.a,g.r)*s.a;
+  c=mix(c,mix(shade*1.2,bright*1.12,smoothstep(.3,.8,g.g)),near*.42);
+  /* 日の差してくる上の隅から、光がひろがる */
+  float beam=exp(-1.9*length((px-vec2(.5+uLight.x*1.1,-.06)*uView)/uView.y));
+  c=max(mix(vec3(dot(c,Y)),c,1.18),0.);
+  c+=uGlow*mix(vec3(.55,.85,1.2),vec3(1.15,.66,.6),uDawn)*beam*mix(.01,.15,uDay)*(.55+.6*d*lit);
   /* 画面の端を落とし、結晶のまわりへ目を集める */
   vec2 v=(px-vec2(.5,.42)*uView)/max(uView.x,uView.y);
   return c*(1.12-1.1*dot(v,v));
@@ -87,6 +95,8 @@ vec3 land(vec2 px,vec3 col){
     float a=smoothstep(-1.5-2.*k,1.5+2.*k,px.y-top);
     vec3 c=mix(low,vec3(dot(low,Y)),.4)*(.78-.24*k)+uShade*vec3(.5,.9,1.3)*(.006+.012*k);
     c*=1.-.3*smoothstep(0.,uView.y*.2,px.y-top);
+    /* 日のそばの稜線は、光を受けて縁が明るむ */
+    c+=uGlow*uSun.z*.3*exp(-length((px-uSun.xy)/uView.y)*7.)*exp(-max(px.y-top,0.)/(8.+9.*(2.-k)))*a;
     col=mix(col,c,a);
   }
   return col;
@@ -172,20 +182,21 @@ void main(){
     vec3 fire=mix(vec3(1.,.56,.3),vec3(.74,.36,.46),smoothstep(.0,.3,up));
     col=mix(col,fire*mix(.34,.62,uDay),min(uHill,1.)*uWarm*(.72*exp(-up*7.)+.16*exp(-up*2.2)));
     /* 晴れた空では、低い日のまわりが広く明るむ */
-    if(uSun.z>.001){float q=length((px-uSun.xy)/uView.y);col+=uGlow*uSun.z*(.12*exp(-q*3.6)+.4*exp(-q*13.)+1.2*smoothstep(.0165,.0145,q));}
+    if(uSun.z>.001){float q=length((px-uSun.xy)/uView.y);col+=uGlow*uSun.z*(.07*exp(-q*3.6)+.4*exp(-q*13.)+1.2*smoothstep(.021,.009,q));}
     col=land(px,col);
     /* 白い字が読める暗さを、字のうしろでは必ず保つ */
     float y=dot(col,Y);col*=mix(1.,min(1.,.135/max(y,1e-4)),w);
     a=texture(uAir,vec2(clamp(at(px),0.,1.),.5));
     vec3 white=uGlow*mix(.34,.62,uDay);
     for(int L=0;L<2;L++)col+=white*flakes(px,float(L))*calm*.8;
+    float dry=mix(1.,smoothstep(1.,1.3,length(px-uCentre)/uHalf),uAlive*(1.-smoothstep(.3,.85,uMelt)));
     if(a.g>.01)for(int L=0;L<2;L++){
       float fl=float(L);float g=26.+20.*fl;float c=floor(px.x/g+fl*.5);float sp=360.+240.*h1(vec2(c,fl));
       float yy=(px.y-uFlow*(1.5+.9*fl))/sp+h1(vec2(c,7.+fl))*9.;float s=fract(yy);
       float on=step(1.-.7*a.g,h1(vec2(floor(yy),c+fl*40.)));
       float x=abs(fract(px.x/g+fl*.5)-.5-(h1(vec2(c,2.))-.5)*.7)*g;
       float len=.04+.10*fl+.05*uStreak;
-      col+=uGlow*.16*on*smoothstep(0.,len*.8,s)*smoothstep(len+.02,len,s)*smoothstep(1.1,.3,x)*calm;
+      col+=uGlow*.16*on*smoothstep(0.,len*.8,s)*smoothstep(len+.02,len,s)*smoothstep(1.1,.3,x)*calm*dry;
     }
   }
   vec3 sky=uPlate>.5?strip(.5).rgb:col;
@@ -215,7 +226,10 @@ void main(){
       /* 光を通す面: うしろの空より明るく、光に向く面はさらに明るい。陰の側も、空と雪からの返しの光で沈まない */
       vec3 ice=back*mix(1.12,1.26,thick)+lamp*mix(.035,.06,uDay);
       /* 厚い所は、光に向く面が奥へ向かってゆるやかに明るむだけ */
-      float sweep=smoothstep(-1.1,1.1,dot(d,L)/uHalf);ice+=lamp*mix(.05,.075,uDay)*flatly*(1.2*sweep+.35*smoothstep(-1.,1.,s));
+      float sweep=smoothstep(-1.1,1.1,dot(d,L)/uHalf);ice+=lamp*mix(.1,.12,uDay)*flatly*(1.3*sweep*sweep+.35*smoothstep(-1.,1.,s));
+      /* 平らな氷の奥に、育った順の六角の輪がうすく重なって見える */
+      vec4 g4=F(d,cell+2.4);float deep=g4.b/max(g4.r,.05)*uSteps*2.2;float dw=max(length(vec2(dFdx(deep),dFdy(deep))),1e-4);
+      float tier=abs(fract(deep)-.5)*2.;ice+=lamp*mix(.05,.06,uDay)*flatly*smoothstep(.35,1.,tier)*smoothstep(.3,.08,dw);
       /* 斜めの縁と平らな所の境目に走る、細い光の線 */
       float inner=exp(-pow((depth-6.5)/1.1,2.))*smoothstep(7.,11.,uCells*.12+depth*.6+3.);
       ice+=lamp*mix(.2,.2,uDay)*inner*(.35+.65*smoothstep(-.5,.8,-s));
@@ -226,7 +240,7 @@ void main(){
       /* 育った跡。氷の中に、同じころ凍った所をつなぐ細い筋が見える */
       float gk=t*uSteps*3.2;float gw=max(length(vec2(dFdx(gk),dFdy(gk))),1e-4);
       float groove=(1.-smoothstep(.0,2.2,abs(fract(gk)-.5)/gw))*smoothstep(.22,.05,gw)*smoothstep(1.5,4.,depth)*smoothstep(1.4,2.4,gk);
-      ice+=lamp*mix(.2,.17,uDay)*(1.-.62*flatly)*groove*(.35+.65*smoothstep(-.4,.9,s));
+      ice+=lamp*mix(.2,.17,uDay)*(1.-.75*flatly)*groove*(.35+.65*smoothstep(-.4,.9,s));
       /* 稜。二つの面が出会う細い線 */
       float ridge=mix(smoothstep(.62,.12,steep),.45*smoothstep(1.,.1,length(slope(d,max(uCell*1.6,1.1),max(base,cell+.5)).zw)),flatly)*smoothstep(1.6,4.5,depth)*mix(1.,.35,smoothstep(26.,60.,depth));
       ice+=lamp*mix(.6,.42,uDay)*ridge;
@@ -244,12 +258,21 @@ void main(){
       float ft=max(length(vec2(dFdx(tr),dFdy(tr))),1e-5);
       float later=smoothstep(uRead,uRead+max(ft*2.,.004),tr)*uReading;
       float ring=smoothstep(1.7,.5,abs(tr-uRead)/ft/uDpr)*uReading*smoothstep(.55,.8,g2.r);
+      /* 光るのは、その高さで育った帯だけ。それより前にできた内側も、すこし沈める */
+      float band=smoothstep(uRead-.045,uRead-.03,tr)*(1.-later/max(uReading,.01));
+      ice=mix(ice,ice*1.25+lamp*.3,band*uReading*.8);
       ice=mix(ice,vec3(.97,.985,1.),ring*.92);
-      alpha=cover*shown*mix(1.,.22,later);
+      alpha=cover*shown*mix(1.,.22,later)*mix(1.,.5,(1.-band)*(1.-ring)*uReading*step(later,.01));
       col=mix(col,ice,alpha);
     }}
   }
   if(uPlate<.5){
+    /* 結晶が消えるとき、最後の氷が細かな光になって昇っていく */
+    if(uSpark>0.&&uSpark<1.){float q=0.;
+      for(int i=0;i<22;i++){float k=float(i);float r=h1(vec2(k,12.)),v=h1(vec2(k,15.));float t=clamp(uSpark*1.5-.5*v,0.,1.);
+        float g=k*2.4+r;vec2 c=uCentre+vec2(cos(g),sin(g))*(4.+34.*r*sqrt(t))-vec2(0.,(20.+80.*v)*t*t);
+        q+=smoothstep(2.6-1.4*t,.2,length(px-c))*t*(1.-t)*4.;}
+      col+=uGlow*q*mix(.5,.7,uDay)+uGlow*.25*exp(-length(px-uCentre)/22.)*pow(1.-uSpark,3.);}
     col+=uGlow*mix(.2,.34,uDay)*flakes(px,2.)*calm*mix(1.,smoothstep(.8,1.15,far/uHalf),shown);
     if(uGround<uView.y+60.){
       vec4 s=snowbed(px);

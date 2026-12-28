@@ -131,7 +131,7 @@
 >
   <div class={["sheet", { tall: typing || searched }]}>
     <header>
-      <h2 id="places-title">{t("places.title")}</h2>
+      <h2 id="places-title" class="sr">{t("places.title")}</h2>
       <button class="shut" onclick={() => dialog.close()} aria-label={t("places.close")}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
       </button>
@@ -264,15 +264,10 @@
     display: grid;
     grid-template-columns: 1fr auto;
     align-items: center;
-    gap: 6px 0;
+    gap: 0 6px;
     margin: 0 -28px -12px;
     padding: 14px 28px 10px;
     background: var(--panel);
-  }
-  h2 {
-    margin: 0;
-    font-size: 20px;
-    font-weight: 500;
   }
   h3 {
     margin: 0 0 -20px;
@@ -301,7 +296,8 @@
     font-weight: 500;
   }
   form {
-    grid-column: 1 / -1;
+    grid-column: 1;
+    grid-row: 1;
   }
   .when {
     display: grid;

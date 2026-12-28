@@ -95,7 +95,10 @@ export function t<K extends TextKey>(key: K, ...[values]: Fill<K>): string {
  * 「上空」のような語の途中で行が折れないようにする
  */
 export const soft = (text: string): string =>
-  text.replaceAll(/(から|まで|[はがをでにのと])(?=[\p{Script=Han}\d−])/gu, "$1\u200B");
+  text
+    .replaceAll(/(から|まで|[はがをでにと]|の(?!広))(?=[\p{Script=Han}\d−])/gu, "$1\u200B")
+    // 「0℃より」の途中でも折らない
+    .replaceAll(/℃(?=\p{Script=Hiragana})/gu, "℃\u2060");
 
 export const lines = (key: LinesKey): Array<string> => many.get(key) ?? [];
 

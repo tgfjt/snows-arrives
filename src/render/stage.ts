@@ -35,6 +35,10 @@ export interface Frame {
   sun: [number, number, number];
   /** 低い日が地平を焼く度合い 0..1 */
   warm: number;
+  /** 低い日の色が雲を染める度合い 0..1 */
+  dawn: number;
+  /** 結晶が消えたあとの、光の粒の進みぐあい 0..1 */
+  spark: number;
   /** 遠くの山がせり上がった度合い 0..1 */
   hill: number;
   /** 着いたときに舞う粉雪の進みぐあい 0..1 */
@@ -265,6 +269,8 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
       uGround: f.ground,
       uHill: f.hill,
       uWarm: f.warm,
+      uDawn: f.dawn,
+      uSpark: f.spark,
       uPuff: f.puff,
       uAlive: f.alive,
       uPlate: plate ? 1 : 0,
@@ -362,6 +368,8 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
         ground: 9e4,
         hill: 0,
         warm: 0,
+        dawn: 0,
+        spark: 0,
         sun: [0, 0, 0],
         puff: 0,
         streak: 0,

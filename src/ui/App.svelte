@@ -42,6 +42,8 @@
   let date = $state("");
   let week = $state.raw<SkyWeek | null>(null);
   let stale = $state(false);
+  /** 読み込みなおしても、また失敗したか */
+  let again = $state(false);
   let index = $state(0);
   /** 人から届いた、または標本箱から開いた空 */
   let parcel = $state.raw<Sky | null>(null);
@@ -167,7 +169,8 @@
       document.title = heading;
     }
   });
-  const signed = (n: number, places: number): string => n.toFixed(places).replace("-", t("number.minus"));
+  const signed = (n: number, places: number): string =>
+    (Number(n.toFixed(places)) || 0).toFixed(places).replace("-", t("number.minus"));
 
   /** 通信がなくても落ちられる、前に取り寄せた実際の空 */
   const samples = SAMPLES.flatMap((s, i) => {
@@ -219,6 +222,8 @@
   const sun = $derived(sky ? sunAltitude(sky.time, sky.lat, sky.lon) : -90);
   /** 低い日が、地平を焼く度合い */
   const warm = $derived(smooth(-10, -2, sun) * (1 - smooth(9, 17, sun)));
+  /** 低い日の色が雲を染める度合い */
+  const dawn = $derived(smooth(-9, -2, sun) * (1 - smooth(8, 24, sun)));
   const kept = $derived(box.some((s) => s.code === code));
   const readHeight = $derived(reading === null || !fate ? null : fate.top - reading * span);
   const shownHeight = $derived(readHeight ?? altitude);
@@ -258,7 +263,7 @@
   /** 着いたあとに触れて読む高さの説明。触れていなければ、読みかた */
   const readWords = $derived.by(() => {
     if (readHeight === null || !fate || !air) {
-      return peak && lost() ? t("letter.peak") : whole ? t("letter.hint") : "";
+      return peak || whole ? t("letter.hint") : "";
     }
     const values = { height: round(readHeight).toLocaleString(locale), temp: signed(air.t, 0) };
     return growing
@@ -291,6 +296,9 @@
   let rest = { x: 0, y: 0, r: 1 };
   /** 着いた時刻。跳ねと粉雪はここから数える */
   let landAt = 0;
+  /** 結晶が消えた時刻。光の粒はここから数える */
+  let vanished = -9e9;
+  let wasThere = false;
   let ink = { x: 0, y: 0, w: 0, h: 0 };
   /** 選ぶ面を開いているあいだ、結晶が右へよける度合い（0〜1） */
   const PANEL = 452;
@@ -322,9 +330,13 @@
     start: number;
     ms: number;
     ease: (p: number) => number;
-    /** 開いた直後の落下か */
-    opening?: boolean;
   } | null = null;
+  /** 開いたあと、人が触れるまでの落下。はじめの数秒で枝が出る所まで進み、そのまま地上へ向かう */
+  let auto: { start: number; rush: number } | null = null;
+  /** 触れずに見ているとき、落ちる道のりにかける秒数 */
+  const VOYAGE = 75;
+  const autoSpeed = (s: number, rush: number): number =>
+    (fallPx / VOYAGE) * smooth(0, 1.6, s) + rush * smooth(0, 1.8, s) * (1 - smooth(3.6, 9, s));
   let light: [number, number] = [-0.5, 0.72];
   let light2: [number, number] = [-0.5, 0.72];
   let hiddenAt = 0;
@@ -343,6 +355,7 @@
   }
   function jumpTo(y: number) {
     glide = null;
+    auto = null;
     carry = 0;
     scrollTo({ top: y, behavior: "instant" });
     mine = scrollY;
@@ -421,7 +434,7 @@
       if (lost()) {
         // 消えたか融けた結晶は、いちばん大きかったときの姿をもう一度見せる
         cells += (fullCells * 1.01 - cells) * (land > 0.16 ? 1 : 0);
-        melt *= 1 - peakGlow;
+        melt = peak ? 0 : melt;
       } else {
         // 触れて読むあいだは、あとで痩せて消えた枝まで収まるように引く
         // みぞれは、角の取れたぬれた姿で着く
@@ -490,6 +503,7 @@
       idle &&
       !glide &&
       !settling &&
+      !auto &&
       Math.abs(fall.v) < 12 &&
       Math.abs(readGlow - (reading === null ? 0 : 1)) < 0.01
     ) {
@@ -525,7 +539,7 @@
       readU += (reading - readU) * (1 - Math.exp(-dt / (readGlow < 0.2 ? 0.001 : 0.06)));
     }
     const push = choosing && (sheet || W > 900) ? 1 : 0;
-    peakGlow += ((peak ? 1 : 0) - peakGlow) * (1 - Math.exp(-dt / (still ? 0.001 : 0.28)));
+    peakGlow += ((peak ? 1 : 0) - peakGlow) * (1 - Math.exp(-dt / (still ? 0.001 : 0.6)));
     aside += (push - aside) * (1 - Math.exp(-dt / (still ? 0.001 : 0.16)));
     alive += ((grid || empty ? 1 : 0) - alive) * (1 - Math.exp(-dt / (still ? 0.001 : 0.18)));
     light = [light[0] + (light2[0] - light[0]) * dt * 5, light[1] + (light2[1] - light[1]) * dt * 5];
@@ -539,14 +553,19 @@
       landAt = now;
     }
     landed = v.land;
-    if (lost() && !peak && landed >= 0.97 && (still || now - landAt > 1100)) {
+    const there = fate?.goneAt === null || fate === null || altitude > fate.goneAt + 12;
+    if (wasThere && !there && fall.v >= 0) {
+      vanished = now;
+    }
+    wasThere = there;
+    if (lost() && !peak && landed >= 0.97 && (still || now - landAt > 1900)) {
       // 消えたところ、雨粒になったところを見せてから、いちばん大きかったときの姿に戻す
       peak = true;
     }
     if (Math.abs(spot.x - v.cx) + Math.abs(spot.y - v.cy) + Math.abs(spot.r - v.radius) > 0.5) {
       spot = { x: v.cx, y: v.cy, r: v.radius };
     }
-    calm = idle && !glide;
+    calm = idle && !glide && !auto;
     colourText(v);
     draw(v);
     if (bell && fallPx) {
@@ -595,12 +614,10 @@
       // 動いているあいだはページを動かさない。空も結晶も文も、同じ 1 つの位置から描く
       if (p < 1) {
         carry = to - scrollY;
-        greeting &&= !(glide.opening && p > 0.14);
       } else {
         nudge(to);
       }
       if (p >= 1) {
-        greeting &&= !glide.opening;
         glide = null;
       }
       return;
@@ -617,7 +634,10 @@
     }
     if (y < fallPx + 2 && reading === null && !held) {
       // 描くのが遅い端末でも、落ちる速さは変えない
-      const next = Math.min(fallPx + 2, y + restSpeed(perMetre) * passed);
+      const since = auto ? (now - auto.start) / 1000 : 0;
+      greeting &&= !(auto && since > 1.8);
+      const speed = auto ? Math.max(restSpeed(perMetre), autoSpeed(since, auto.rush)) : restSpeed(perMetre);
+      const next = Math.min(fallPx + 2, y + speed * passed);
       if (next > fallPx) {
         nudge(next);
       } else {
@@ -649,7 +669,7 @@
     for (const p of scale.children as HTMLCollectionOf<HTMLElement>) {
       const dy = Number(p.dataset.h) * -perMetre + h * perMetre - 10;
       const wide = Math.sqrt(Math.max(0, (v.radius * 1.06) ** 2 - Math.max(0, Math.abs(dy) - 10) ** 2));
-      p.classList.toggle("behind", v.cx + wide > W - 62);
+      p.classList.toggle("behind", v.cx + wide > W - 76);
     }
   }
 
@@ -692,7 +712,8 @@
       radius: v.radius,
       cells: v.cells,
       spin: fall.spin,
-      at: v.u + (readU - v.u) * readGlow,
+      // 途中で消えたあとは、結晶のいた空から地上のほうへ目を移す
+      at: v.u + (readU - v.u) * readGlow * (lost() ? 0 : 1) + (1 - v.u) * (lost() ? v.land : 0),
       now: until,
       flow: fall.flow,
       streak: Math.min(1.4, Math.abs(fall.v) / 2400),
@@ -702,9 +723,11 @@
       steps: span / 250,
       melt: v.melt,
       warm,
+      dawn,
+      spark: still ? 0 : (performance.now() - vanished) / 1900,
       ground: snowy ? crest() + run - fall.pos : 9e4,
-      sun: [W * 0.78, H * (0.56 - Math.min(0.18, Math.max(0, sun) / 180)), empty ? smooth(-7, 2, sun) * clear : 0],
-      hill: empty ? 1.45 : reach < 1 ? 0 : smooth(0.62, 1, v.u),
+      sun: [W * 0.76, H * 0.27, empty ? smooth(-7, 2, sun) * clear : 0],
+      hill: empty ? 1.45 : reach < 1 ? 1.3 * smooth(0.1, 1, v.land) : smooth(0.62, 1, v.u),
       puff: still || !snowy ? 0 : (performance.now() - landAt) / 1700,
       text: words(),
       alive:
@@ -892,11 +915,10 @@
       if (scrollY > 4 || choosing || document.hidden || phase !== "ready" || !fate) {
         return;
       }
-      const half = fate.ending === "none" ? 0.3 : fate.size / 2;
-      const peak = Math.max(...fate.steps.map((s) => s.r), 0.01);
-      const step = fate.steps.find((s) => s.r >= Math.min(half, peak) * 0.6);
+      const peak = Math.max(...fate.steps.map((x) => x.r), 0.01);
+      const step = fate.steps.find((x) => x.r >= peak * 0.6);
       const to = step ? Math.min(0.72, (fate.top - step.h) / span / reach) : 0.3;
-      glide = { from: scrollY, to: to * fallPx, start: performance.now(), ms: 7600, ease: easeOut, opening: true };
+      auto = { start: performance.now(), rush: (to * fallPx) / 5.2 };
       wake();
     }, 1500);
   }
@@ -907,10 +929,12 @@
       nudge(scrollY + carry);
     }
     glide = null;
+    auto = null;
     wake();
   }
   /** 落ちる道のりを早送りして、着いたところまで見せる */
   function finish() {
+    auto = null;
     greeting = false;
     hinting = false;
     if (still) {
@@ -961,9 +985,40 @@
     altitude = fate?.top ?? 0;
     begin();
   }
+  /** 保存した結晶のページから戻ったとき、見ていた場面に戻るための控え */
+  interface Return {
+    hash: string;
+    place: Place | null;
+    date: string;
+    hour: number;
+    seed: number;
+    u: number;
+  }
+  function leave() {
+    const u = run ? Math.min(1, (scrollY + carry) / run) : 0;
+    const hash = parcel ? `#${origin === "box" ? "k" : "s"}=${code}` : "";
+    const back: Return = { hash, place, date, hour: (week?.start ?? 0) + index, seed, u };
+    try {
+      if (phase === "ready") {
+        sessionStorage.setItem("return", JSON.stringify(back));
+      }
+    } catch {
+      // 控えられなければ、上空から始まる
+    }
+  }
+  function comeBack(): Return | null {
+    try {
+      const got = JSON.parse(sessionStorage.getItem("return") ?? "null") as Return | null;
+      sessionStorage.removeItem("return");
+      return got;
+    } catch {
+      return null;
+    }
+  }
   /** exact なら、雪がなくても、本当のいまの空を開く */
   let asked = false;
-  async function openSky(p: Place, day: string, exact = false) {
+  async function openSky(p: Place, day: string, exact = false, back: Return | null = null) {
+    const retry = phase === "failed";
     asked = exact;
     const ask = ++asking;
     parcel = null;
@@ -996,12 +1051,28 @@
         return;
       }
       ({ week, stale } = got);
+      const hour = back ? back.hour - got.week.start : -1;
+      if (back && hour >= 0 && hour < got.week.hours.length) {
+        index = hour;
+        seed = back.seed;
+        phase = "ready";
+        start();
+        await tick();
+        jumpTo(back.u * run);
+        return;
+      }
       index = day ? firstOf(0, 24) : exact ? nowIndex : firstSnow(got.week);
       skipped = !day && !exact && index !== nowIndex;
       phase = "ready";
       start();
+      again = false;
     } catch {
+      // すぐに失敗しても、試したことが分かるだけの間を置く
+      await new Promise((done) => {
+        setTimeout(done, retry ? 900 : 0);
+      });
       if (ask === asking) {
+        again = retry;
         phase = "failed";
       }
     }
@@ -1166,6 +1237,18 @@
     const hidden = v.land < 0.5 ? at !== null && at > v.u : lost() && !peak;
     return hidden || v.melt > 0.4 ? null : at;
   }
+  /** 枝のすき間に触れたときは、指の届く近さの枝を選ぶ */
+  function nearest(x: number, y: number): number | null {
+    for (const r of [0, 7, 14, 21, 28]) {
+      for (let i = 0; i < (r ? 12 : 1); i++) {
+        const at = frozen(x + r * Math.cos(i * 0.5236), y + r * Math.sin(i * 0.5236));
+        if (at !== null) {
+          return at;
+        }
+      }
+    }
+    return null;
+  }
   let pointer = { x: -1, y: -1 };
   /** 指しただけで読めるのは、着いてから。落ちる途中で止めたいときは、押す */
   function hover(e: PointerEvent) {
@@ -1177,7 +1260,7 @@
     }
   }
   function readAt(e: PointerEvent) {
-    const at = frozen(e.clientX, e.clientY);
+    const at = nearest(e.clientX, e.clientY);
     if (at === null) {
       reading = null;
       held = false;
@@ -1529,7 +1612,19 @@
     addEventListener("pageshow", onShow);
     // s は人から届いたリンク、k は自分が保存した結晶
     const m = /^#([sk])=(.+)$/.exec(location.hash);
-    if (!m) {
+    const back = comeBack();
+    if (!m && back) {
+      const code = back.hash.slice(3);
+      if (code && openCode(code, back.hash[1] === "k" ? "box" : "link")) {
+        history.replaceState(null, "", `${location.pathname}${back.hash}`);
+        void tick().then(() => jumpTo(back.u * run));
+      } else if (back.place) {
+        guessed = false;
+        void openSky(back.place, back.date, true, back);
+      } else {
+        first();
+      }
+    } else if (!m) {
       first();
     } else if (!openCode(m[2], m[1] === "k" ? "box" : "link")) {
       first();
@@ -1667,7 +1762,7 @@
           {/if}
         </svg>
       </button>
-      <a href="{import.meta.env.BASE_URL}box" bind:this={boxLink}>
+      <a href="{import.meta.env.BASE_URL}box" bind:this={boxLink} onclick={leave}>
         {box.length ? t("tools.boxWithCount", { count: box.length }) : t("tools.box")}
       </a>
     </nav>
@@ -1680,22 +1775,12 @@
     </div>
   {:else if phase === "failed"}
     <div class="failed" role="alert">
-      <h2>{t("failed.title")}</h2>
+      <h2>{soft(t(again ? "failed.again" : "failed.title"))}</h2>
       <p>{t("failed.body")}</p>
       <button class="capsule main" onclick={() => place && void openSky(place, date, asked)}>
         {t("failed.retry")}
       </button>
-      <ul>
-        {#each samples as p (p.sky.name)}
-          <li>
-            <button onclick={() => openCode(pack(p), "app")}>
-              <img src={p.art} alt="" width="240" height="240" />
-              <b>{p.sky.name}</b>
-              <span>{momentWord(local(p.sky.time, p.sky.offset)).replace(" ", "\n")}</span>
-            </button>
-          </li>
-        {/each}
-      </ul>
+      {@render shelf()}
     </div>
   {:else if fate && air && !empty}
     <!-- 高さの目盛り。スクロールと同じだけ動くので、どれだけ落ちたかが目で分かる -->
@@ -1771,6 +1856,7 @@
           {#each said.body as line (line)}<p>{soft(line)}</p>{/each}
         {/if}
         {#if fate.ending !== "none"}
+          {#if lost()}<p class={{ record: true, soon: !peak }}>{soft(t("letter.peak"))}</p>{/if}
           <p class="touch">{soft(readWords)}</p>
           <div class="acts">
             <button
@@ -1800,7 +1886,7 @@
           {:else}
             {#if nextAny >= 0}
               <button onclick={() => jump(nextAny)}>
-                <b>{t(nextSnow >= 0 ? "letter.nextSnow" : "letter.nextCrystal")}</b>{@render go()}
+                <b>{t("letter.nextSnow")}</b>{@render go()}
                 <span>{nextTime}</span>
               </button>
             {/if}
@@ -1817,6 +1903,10 @@
             </button>
           {/if}
         </div>
+        {#if empty}
+          <h3>{t("letter.samples")}</h3>
+          {@render shelf()}
+        {/if}
       </div>
       {#if print}
         <figure class="paper">
@@ -1828,6 +1918,19 @@
   {/if}
 </main>
 
+{#snippet shelf()}
+  <ul class="shelf">
+    {#each samples as p (p.sky.name)}
+      <li>
+        <button onclick={() => openCode(pack(p), "app")}>
+          <img src={p.art} alt="" width="240" height="240" />
+          <b>{p.sky.name}</b>
+          <span>{momentWord(local(p.sky.time, p.sky.offset)).replace(" ", "\n")}</span>
+        </button>
+      </li>
+    {/each}
+  </ul>
+{/snippet}
 {#snippet go()}
   <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m4.5 2.5 3.5 3.5-3.5 3.5" /></svg>
 {/snippet}

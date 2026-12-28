@@ -54,10 +54,12 @@
       return f && keep(f) ? `M${k - 0.02} ${base}V${(base * (1 - tall(f))).toFixed(1)}H${k + 1.02}V${base}z` : "";
     }).join("");
   const isSnow = (f: Fate) => f.ending === "snow";
+  const isLost = (f: Fate) => (f.ending === "gone" || f.ending === "rain") && f.size > 0.45;
   const isSleet = (f: Fate) => f.ending === "sleet";
   const tall = (f: Fate) => 0.14 + Math.min(1, f.size / 3.6) * 0.72;
   const sleet = $derived(fates.some((f) => f !== null && isSleet(f)));
   const snow = $derived(fates.some((f) => f !== null && isSnow(f)));
+  const lost = $derived(fates.some((f) => f !== null && isLost(f)));
   const inside = (i: number) => Math.min(fates.length - 1, Math.max(0, i));
   /** 日を替えたら、その日のうちで雪のいちばん大きい時刻へ。雪のない日は、同じ時刻へ */
   function toDay(d: Day) {
@@ -100,7 +102,8 @@
           <b>{d.date}</b>
           <svg viewBox="0 0 {d.count} 20" preserveAspectRatio="none" aria-hidden="true">
             <path d={heap(d.from, d.from + d.count, 20, isSnow)} />
-            <path d={heap(d.from, d.from + d.count, 20, isSleet)} opacity="0.55" />
+            <path d={heap(d.from, d.from + d.count, 20, isSleet)} opacity="0.6" />
+            <path d={heap(d.from, d.from + d.count, 20, isLost)} opacity="0.28" />
           </svg>
         </button>
       {/if}
@@ -118,7 +121,8 @@
   <div class="strip" style:background={sky}>
     <svg viewBox="0 0 24 56" preserveAspectRatio="none" aria-hidden="true">
       <path d={heap(zero, zero + 24, 56, isSnow)} />
-      <path d={heap(zero, zero + 24, 56, isSleet)} opacity="0.55" />
+      <path d={heap(zero, zero + 24, 56, isSleet)} opacity="0.6" />
+      <path d={heap(zero, zero + 24, 56, isLost)} opacity="0.28" />
     </svg>
     <i class="here" style:left="{((index - zero + 0.5) / 24) * 100}%"></i>
     <input
@@ -138,14 +142,19 @@
     {/each}
   </div>
   <p class="key">
-    {#if snow || sleet}
-      {soft(t("calendar.key"))}
-      {#if sleet}
-        <span class="kinds">
+    {#if snow || sleet || lost}
+      <span class="kinds">
+        {#if snow}
           <span><i></i>{t("calendar.snowKey")}</span>
+        {/if}
+        {#if sleet}
           <span><i class="wet"></i>{t("calendar.sleetKey")}</span>
-        </span>
-      {/if}
+        {/if}
+        {#if lost}
+          <span><i class="lost"></i>{t("calendar.lostKey")}</span>
+        {/if}
+      </span>
+      {soft(t("calendar.key"))}
     {:else}
       {soft(t("calendar.noSnow"))}
     {/if}
@@ -157,7 +166,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin: 0 -10px 10px;
+    margin: 0 -10px 8px;
   }
   .hour p {
     margin: 0;
@@ -236,8 +245,8 @@
   }
   .key .kinds {
     display: flex;
-    gap: 18px;
-    margin-top: 4px;
+    flex-wrap: wrap;
+    gap: 0 14px;
   }
   .key span {
     display: inline-flex;
@@ -251,13 +260,16 @@
     background: #fff;
   }
   .key .wet {
-    opacity: 0.55;
+    opacity: 0.6;
+  }
+  .key .lost {
+    opacity: 0.28;
   }
   .days {
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
-    margin: 0 -6px 14px;
+    margin: 0 0 6px;
   }
   .days button {
     display: grid;
@@ -300,7 +312,7 @@
     translate: -8px 0;
   }
   small {
-    font-size: 13px;
+    font-size: 14px;
   }
   input {
     position: absolute;
@@ -315,5 +327,11 @@
   .strip:has(input:focus-visible) {
     outline: 2px solid var(--panel-ink);
     outline-offset: 9px;
+  }
+  @media (max-width: 359px) {
+    .ticks {
+      font-size: 13px;
+      letter-spacing: -0.06em;
+    }
   }
 </style>

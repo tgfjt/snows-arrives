@@ -263,6 +263,7 @@ nav a {
 }
 .layer {
   font-size: 20px;
+  font-weight: 500;
   line-height: 1.55;
   margin-top: 12px !important;
   /* 文が一行でも二行でも、上の数字の位置を変えない */
@@ -438,7 +439,48 @@ nav a {
 }
 /* 雪のない空では、次に見る空が主役になる */
 .onward.empty {
-  margin-top: 20px;
+  margin-top: 14px;
+  grid-auto-flow: row;
+}
+.onward.empty button {
+  min-height: 48px;
+}
+.onward.empty button:has(span) {
+  grid-template-columns: auto 1fr auto;
+  column-gap: 12px;
+}
+.onward.empty span {
+  grid-column: 2;
+  grid-row: 1;
+}
+.onward.empty button svg {
+  grid-column: -2;
+  grid-row: 1;
+}
+.onward.empty button + button {
+  margin: 0;
+  padding: 0;
+  border-left: 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 26%, transparent);
+}
+.card h3 {
+  margin: 0;
+  padding: 12px 0 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 26%, transparent);
+  font-size: 14px;
+  font-weight: 500;
+}
+.card .shelf li img {
+  max-height: 96px;
+}
+.card .shelf li b {
+  margin-top: 0;
+}
+.record {
+  transition: opacity 0.6s;
+}
+.record.soon {
+  opacity: 0;
 }
 .onward svg,
 .capsule .go {
@@ -496,33 +538,37 @@ nav a {
   overflow-wrap: anywhere;
   margin: 0 0 20px;
 }
-.failed ul {
+.shelf {
   list-style: none;
-  margin: 28px 0 0;
+  margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
-.failed li button {
+.failed .shelf {
+  margin-top: 28px;
+}
+.shelf li button {
+  pointer-events: auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   width: 100%;
   text-align: left;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
   align-content: start;
 }
-.failed li b {
+.shelf li b {
   margin-top: 8px;
   font-size: 15px;
   font-weight: 500;
   word-break: keep-all;
 }
-.failed li span {
+.shelf li span {
   white-space: pre-line;
 }
-.failed li img {
+.shelf li img {
   display: block;
   width: 100%;
   height: auto;
@@ -641,7 +687,7 @@ nav a {
   .card p {
     font-size: 14px;
   }
-  .failed li b {
+  .shelf li b {
     font-size: 14px;
   }
   .number b {
@@ -749,7 +795,7 @@ nav a {
     width: calc(100vw - var(--edge) * 2);
     bottom: 12px;
   }
-  .failed ul {
+  .shelf {
     position: absolute;
     right: 0;
     bottom: 0;

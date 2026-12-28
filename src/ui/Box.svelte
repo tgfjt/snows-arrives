@@ -7,7 +7,7 @@
   import { specimens } from "../data/store.ts";
   import type { Specimen } from "../data/store.ts";
   import { lines, soft, t } from "../text/index.ts";
-  import { dateWord, local, momentIn } from "./time.ts";
+  import { dateWord, hourWord, local, momentIn } from "./time.ts";
 
   /** 一枚ずつの背景は、その結晶が落ちてきた空の色を上から下まで写したもの */
   interface Tile {
@@ -23,7 +23,7 @@
   /** 同じ空の結晶を見分けられるように、保存した日時を分まで書く */
   function keptAt(ms: number): string {
     const l = local(ms / 1000, -new Date(ms).getTimezoneOffset());
-    return `${dateWord(l)} ${l.hour}:${String(l.minute).padStart(2, "0")}`;
+    return `${dateWord(l)} ${hourWord(l)}`;
   }
   function tileOf(s: Specimen): Array<Tile> {
     const got = unpack(s.code);
@@ -104,7 +104,7 @@
     display: grid;
     grid-template-rows: auto auto 1fr;
     align-items: start;
-    background: linear-gradient(#0b1730, #1b3354);
+    background: linear-gradient(#16294a, #33537c);
     background-attachment: fixed;
     color: #f4f8fc;
   }
@@ -170,6 +170,7 @@
     display: block;
     width: 100%;
     height: auto;
+    filter: brightness(1.18);
     transition: scale 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   li:hover img {
@@ -183,7 +184,7 @@
     font-variant-numeric: tabular-nums;
   }
   li small {
-    font-size: 13px;
+    font-size: 14px;
     opacity: 0.85;
   }
   li b {
@@ -232,6 +233,13 @@
       padding: 0 20px 24px;
       gap: 10px;
       grid-template-columns: 1fr 1fr;
+    }
+    /* いちばん新しい結晶は、画面の幅いっぱいに見せる */
+    li:first-child {
+      grid-column: 1 / -1;
+    }
+    li:first-child img {
+      margin: -4% 0;
     }
     .few {
       grid-template-columns: 1fr 1fr;
