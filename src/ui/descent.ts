@@ -1,7 +1,7 @@
 /**
  * 落下。画面で動くものの速さは、ここにある 1 つの速さだけで決まる。
  * 結晶も、まわりの雪も、霧も、向きも、音も、この速さから計算し、それぞれの勢いは持たせない。
- * だから手を止めると、すべてが同時に、本物の雪の落ちる速さまで静まる。
+ * だから手を止めると、すべてが同時に、ごくゆっくりした速さまで静まる。
  */
 import { FALL } from "../core/fate.ts";
 
@@ -34,7 +34,7 @@ function wander(x: number): number {
 }
 
 /** 着いた結晶の向き。二本の枝で雪に立ち、ほんの少しだけ傾く */
-const REST = 0.06;
+const REST = 0.03;
 /** 結晶は六回対称なので、これだけ回ると元の姿に重なる */
 const SIXTH = Math.PI / 3;
 
@@ -98,5 +98,5 @@ export class Descent {
   }
 }
 
-/** 実際の雪の速さ px/s */
-export const trueSpeed = (perMetre: number): number => FALL * perMetre;
+/** 手を離しているあいだに落ちる速さ px/s。実際の雪の 5 倍で、目盛りが動いて見えるいちばん遅いくらい */
+export const restSpeed = (perMetre: number): number => 5 * FALL * perMetre;

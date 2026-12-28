@@ -116,7 +116,7 @@
     margin: 0;
     display: grid;
     text-align: center;
-    font-size: 15px;
+    font-size: 16px;
     line-height: 1.5;
     font-variant-numeric: tabular-nums;
   }
@@ -192,7 +192,7 @@
   }
   .key {
     margin: 14px 0 0;
-    font-size: 14px;
+    font-size: 15px;
     line-height: 1.7;
     word-break: auto-phrase;
   }
@@ -218,7 +218,7 @@
   .days {
     position: relative;
     height: 36px;
-    font-size: 14px;
+    font-size: 15px;
     font-variant-numeric: tabular-nums;
   }
   .days span {

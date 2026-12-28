@@ -6,17 +6,23 @@
   import { specimens } from "../data/store.ts";
   import type { Specimen } from "../data/store.ts";
   import { lines, t } from "../text/index.ts";
-  import { local, momentIn } from "./time.ts";
+  import { dateWord, local, momentIn } from "./time.ts";
 
   /** 一枚ずつの背景は、その結晶が落ちてきた空の色を上から下まで写したもの */
   interface Tile {
     s: Specimen;
     sky: string;
     when: string;
+    kept: string;
   }
   let tiles = $state.raw<Array<Tile> | null>(null);
   let failed = $state(false);
 
+  /** 同じ空の結晶を見分けられるように、保存した日時を分まで書く */
+  function keptAt(ms: number): string {
+    const l = local(ms / 1000, -new Date(ms).getTimezoneOffset());
+    return `${dateWord(l)} ${l.hour}:${String(l.minute).padStart(2, "0")}`;
+  }
   function tileOf(s: Specimen): Array<Tile> {
     const got = unpack(s.code);
     if (!got) {
@@ -28,6 +34,7 @@
         s,
         sky: gradient(stripOf(got.sky, fateOf(got.sky).top)),
         when: momentIn(l, new Date().getFullYear()),
+        kept: t("box.saved", { date: keptAt(s.saved) }),
       },
     ];
   }
@@ -78,7 +85,7 @@
         <li style:background={c.sky}>
           <a href="{import.meta.env.BASE_URL}#k={c.s.code}">
             <img src={c.s.plate} alt="" width="560" height="560" />
-            <p><b>{c.s.name}</b><span>{c.when}</span></p>
+            <p><b>{c.s.name}</b><span>{c.when}</span><small>{c.kept}</small></p>
           </a>
         </li>
       {/each}
@@ -170,6 +177,10 @@
     line-height: 1.6;
     font-variant-numeric: tabular-nums;
   }
+  li small {
+    font-size: 13px;
+    opacity: 0.85;
+  }
   li b {
     font-size: 17px;
     font-weight: 500;
@@ -212,14 +223,11 @@
       gap: 8px;
       grid-template-columns: 1fr 1fr;
     }
+    .few {
+      grid-template-columns: 1fr 1fr;
+    }
     li a {
       padding: 10px 12px 14px;
-    }
-    .few {
-      grid-template-columns: 1fr;
-    }
-    .few li a {
-      padding: 20px 20px 24px;
     }
   }
   @media (prefers-reduced-motion: reduce) {

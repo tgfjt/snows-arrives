@@ -9,6 +9,8 @@ export interface Place {
   tz: string;
   /** 海抜 m。わからなければ空のデータ側の値を使う */
   ground?: number;
+  /** 検索に使う読み（カタカナ） */
+  kana?: string;
   /** なぜここか */
   note?: string;
 }
@@ -17,14 +19,14 @@ const jp = "Asia/Tokyo";
 
 /** 雪と縁の深い場所。名とひとことは言葉の JSON にある */
 export const SNOWLANDS: Array<Place> = [
-  { ...SNOWLAND_TEXT.tokachi, lat: 43.43, lon: 142.65, tz: jp, ground: 1010 },
-  { ...SNOWLAND_TEXT.sukayu, lat: 40.65, lon: 140.85, tz: jp, ground: 890 },
-  { ...SNOWLAND_TEXT.zao, lat: 38.15, lon: 140.4, tz: jp, ground: 1660 },
-  { ...SNOWLAND_TEXT.tokamachi, lat: 37.13, lon: 138.76, tz: jp, ground: 170 },
-  { ...SNOWLAND_TEXT.shirakawago, lat: 36.26, lon: 136.91, tz: jp, ground: 500 },
-  { ...SNOWLAND_TEXT.katayamazu, lat: 36.35, lon: 136.36, tz: jp, ground: 5 },
-  { ...SNOWLAND_TEXT.koga, lat: 36.19, lon: 139.7, tz: jp, ground: 20 },
-  { ...SNOWLAND_TEXT.fuji, lat: 35.36, lon: 138.73, tz: jp, ground: 3776 },
+  { ...SNOWLAND_TEXT.tokachi, kana: "トカチダケハクギンソウ", lat: 43.43, lon: 142.65, tz: jp, ground: 1010 },
+  { ...SNOWLAND_TEXT.sukayu, kana: "スカユ", lat: 40.65, lon: 140.85, tz: jp, ground: 890 },
+  { ...SNOWLAND_TEXT.zao, kana: "ザオウ", lat: 38.15, lon: 140.4, tz: jp, ground: 1660 },
+  { ...SNOWLAND_TEXT.tokamachi, kana: "トオカマチ", lat: 37.13, lon: 138.76, tz: jp, ground: 170 },
+  { ...SNOWLAND_TEXT.shirakawago, kana: "シラカワゴウ", lat: 36.26, lon: 136.91, tz: jp, ground: 500 },
+  { ...SNOWLAND_TEXT.katayamazu, kana: "カガカタヤマヅ", lat: 36.35, lon: 136.36, tz: jp, ground: 5 },
+  { ...SNOWLAND_TEXT.koga, kana: "コガ", lat: 36.19, lon: 139.7, tz: jp, ground: 20 },
+  { ...SNOWLAND_TEXT.fuji, kana: "フジサンチョウ", lat: 35.36, lon: 138.73, tz: jp, ground: 3776 },
   { ...SNOWLAND_TEXT.jericho, lat: 44.5, lon: -72.99, tz: "America/New_York", ground: 270 },
   { ...SNOWLAND_TEXT.southPole, lat: -89.99, lon: 0, tz: "Antarctica/McMurdo", ground: 2835 },
 ];
@@ -51,7 +53,8 @@ export function placeFromClock(tz = Intl.DateTimeFormat().resolvedOptions().time
 
 export interface Gazetteer {
   zones: Array<string>;
-  places: Array<[string, string, number, number, number]>;
+  /** 名、英語の名、緯度、経度、時間帯の番号。日本の町には、読みと都道府県もある */
+  places: Array<[string, string, number, number, number, string?, string?]>;
 }
 let gazetteer: Promise<Gazetteer> | null = null;
 
@@ -176,7 +179,7 @@ export async function searchPlaces(text: string, limit = 8): Promise<Array<Place
   if (key === "") {
     return [];
   }
-  const own = SNOWLANDS.filter((p) => plain(p.name).includes(key));
+  const own = SNOWLANDS.filter((p) => plain(p.name).includes(key) || (p.kana ?? "").includes(key));
   gazetteer ??= load();
   let data: Gazetteer;
   try {
@@ -188,22 +191,21 @@ export async function searchPlaces(text: string, limit = 8): Promise<Array<Place
     }
     throw error;
   }
+  const near: Array<Place> = [];
   const head: Array<Place> = [];
   const rest: Array<Place> = [];
-  for (const [ja, en, lat, lon, z] of data.places) {
-    const a = plain(ja);
-    const b = plain(en);
-    const at = Math.min(a.includes(key) ? a.indexOf(key) : 99, b.includes(key) ? b.indexOf(key) : 99);
-    if (at === 99) {
+  for (const [ja, en, lat, lon, z, kana = "", pref] of data.places) {
+    const names = [plain(ja), plain(en), kana];
+    if (!names.some((s) => s.includes(key))) {
       continue;
     }
-    (at === 0 ? head : rest).push({
+    (names.some((s) => s.startsWith(key)) ? (pref ? near : head) : rest).push({
       name: ja,
       lat,
       lon,
       tz: data.zones[z],
-      note: en === ja ? bearing(lat, lon) : t("places.hit", { name: en, coordinates: bearing(lat, lon) }),
+      note: pref ?? (en === ja ? bearing(lat, lon) : t("places.hit", { name: en, coordinates: bearing(lat, lon) })),
     });
   }
-  return [...own, ...head, ...rest].slice(0, limit);
+  return [...own, ...near, ...head, ...rest].slice(0, limit);
 }

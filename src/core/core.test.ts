@@ -9,7 +9,7 @@ import { duration, growsAt, metres, degrees, layerLine, round, shapeOf, story } 
 import { pack, unpack } from "./code.ts";
 import { sunAltitude } from "./sun.ts";
 import { colourAt, inkOn, luminance, stripOf, VIEW } from "./strip.ts";
-import { Descent, drift, facing, pixelsPerMetre, trueSpeed } from "../ui/descent.ts";
+import { Descent, drift, facing, pixelsPerMetre, restSpeed } from "../ui/descent.ts";
 import { pitch, scoreOf } from "../sound/score.ts";
 import nagaoka from "../../tests/skies/nagaoka.json";
 import paris from "../../tests/skies/paris.json";
@@ -481,7 +481,7 @@ describe("落下", () => {
       last = d.spin;
     }
     const sixth = Math.PI / 3;
-    const off = (d.spin - 0.06) / sixth;
+    const off = (d.spin - 0.03) / sixth;
     expect(off).toBeCloseTo(Math.round(off), 9);
   });
   it("まわりの雪の速さは、落ちる速さだけで決まる", () => {
@@ -489,7 +489,7 @@ describe("落下", () => {
     expect(drift(-300)).toBe(-drift(300));
     expect(drift(3000)).toBeLessThan(drift(300) * 2);
   });
-  it("道のりは画面 14 枚から 30 枚。放っておけば本物の雪の速さで落ちる", () => {
+  it("道のりは画面 14 枚から 30 枚。手を離すと、ごくゆっくり落ちる", () => {
     for (const [span, h] of [
       [800, 900],
       [3000, 640],
@@ -499,7 +499,7 @@ describe("落下", () => {
       expect(screens).toBeGreaterThanOrEqual(13.99);
       expect(screens).toBeLessThanOrEqual(30.01);
     }
-    expect(trueSpeed(4)).toBeLessThan(6);
+    expect(restSpeed(4)).toBeLessThan(16);
   });
 });
 

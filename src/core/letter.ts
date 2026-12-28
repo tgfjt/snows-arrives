@@ -169,13 +169,15 @@ export function story(fate: Fate): Story {
   const values = { height: plain(end), birth: plain(fate.birth), duration: duration((fate.birth - end) / FALL) };
   const body = [t(`letter.body.${fate.ending}`, values)];
   if (fate.ending === "gone" || fate.ending === "rain") {
-    body.push(t("letter.largest"));
     return { title: t(`letter.title.${fate.ending}`), body };
   }
   // いちばん大きく形を変えた高さを、ひとつだけ言う
   const [top] = spans(fate).toSorted((a, b) => b.weight - a.weight);
   if (top && top.weight > 0.12 && top.kind !== "still" && top.kind !== "dry") {
-    body.push(t(`letter.shape.${top.kind}`, { height: plain(top.mid.h), temp: cold(top.mid.air.t) }));
+    body.push(t(`letter.shape.${top.kind}`, { temp: cold(top.mid.air.t) }));
+  }
+  if (fate.ending === "snow" && (fate.steps.at(-1)?.melt ?? 0) > 0.02) {
+    body.push(t("letter.body.melted"));
   }
   return { title: t(`letter.title.${fate.ending}`), body };
 }

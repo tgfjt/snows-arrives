@@ -49,6 +49,7 @@
     openMeteo: "https://open-meteo.com/",
     license: "https://creativecommons.org/licenses/by/4.0/deed.ja",
     naturalEarth: "https://www.naturalearthdata.com/",
+    isj: "https://nlftp.mlit.go.jp/isj/",
   };
 
   let dialog: HTMLDialogElement;
@@ -59,6 +60,8 @@
   let locating = $state(false);
   let dateNote = $state("");
   let turn = 0;
+  /** 場所の名を打ちこんでいるか。狭い画面では、面を広げて結果の場所をつくる */
+  let typing = $state(false);
 
   $effect(() => {
     if (open && !dialog.open) {
@@ -126,34 +129,31 @@
   {onclose}
   onclick={(e) => e.target === dialog && dialog.close()}
 >
-  <div class="sheet">
+  <div class={["sheet", { tall: typing || searched }]}>
     <header>
       <h2 id="places-title">{t("places.title")}</h2>
       <button class="shut" onclick={() => dialog.close()} aria-label={t("places.close")}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
       </button>
+      <form
+        onsubmit={(e) => {
+          e.preventDefault();
+          if (found[0]) onplace(found[0]);
+        }}
+      >
+        <label class="sr" for="place-search">{t("places.search")}</label>
+        <input
+          id="place-search"
+          type="search"
+          autocomplete="off"
+          placeholder={t("places.searchExample")}
+          onfocus={() => (typing = true)}
+          onblur={() => (typing = false)}
+          value={text}
+          oninput={(e) => void search(e.currentTarget.value)}
+        />
+      </form>
     </header>
-
-    {#if start !== null && place}
-      <Week {fates} {start} {offset} lat={place.lat} lon={place.lon} {now} {index} onpick={onhour} />
-    {/if}
-
-    <form
-      onsubmit={(e) => {
-        e.preventDefault();
-        if (found[0]) onplace(found[0]);
-      }}
-    >
-      <label for="place-search">{t("places.search")}</label>
-      <input
-        id="place-search"
-        type="search"
-        autocomplete="off"
-        placeholder={t("places.searchExample")}
-        value={text}
-        oninput={(e) => void search(e.currentTarget.value)}
-      />
-    </form>
 
     {#if trouble}<p class="note" role="alert">{trouble}</p>{/if}
 
@@ -173,6 +173,23 @@
         <p class="note">{t("places.notFound")}</p>
       {/if}
     {:else}
+      {#if start !== null && place}
+        <Week {fates} {start} {offset} lat={place.lat} lon={place.lon} {now} {index} onpick={onhour} />
+      {/if}
+      <div class="when">
+        <label for="sky-date">{t("places.date")}</label>
+        <input
+          id="sky-date"
+          type="date"
+          {min}
+          {max}
+          value={date || shown}
+          onchange={(e) => pickDate(e.currentTarget.value)}
+        />
+        {#if date}<button class="reset" onclick={() => ondate("")}>{t("places.dateReset")}</button>{/if}
+        {#if dateNote}<p class="note" role="alert">{dateNote}</p>{/if}
+      </div>
+
       <div class="locate">
         <button class="here" onclick={() => void locate()} disabled={locating}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 4.5 4.5 11l6.6 1.9L13 19.5z" /></svg>
@@ -191,20 +208,6 @@
           </li>
         {/each}
       </ul>
-
-      <div class="when">
-        <label for="sky-date">{t("places.date")}</label>
-        <input
-          id="sky-date"
-          type="date"
-          {min}
-          {max}
-          value={date || shown}
-          onchange={(e) => pickDate(e.currentTarget.value)}
-        />
-        {#if date}<button class="reset" onclick={() => ondate("")}>{t("places.dateReset")}</button>{/if}
-        {#if dateNote}<p class="note" role="alert">{dateNote}</p>{/if}
-      </div>
     {/if}
     <p class="source">
       {#each pieces("places.source") as p, i (i)}
@@ -250,6 +253,7 @@
   }
   .sheet {
     display: grid;
+    align-content: start;
     gap: 28px;
     padding: 0 28px 28px;
   }
@@ -257,11 +261,12 @@
     position: sticky;
     z-index: 1;
     top: 0;
-    display: flex;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: 1fr auto;
     align-items: center;
-    margin: 0 -28px -8px;
-    padding: 14px 28px 6px;
+    gap: 6px 0;
+    margin: 0 -28px -12px;
+    padding: 14px 28px 10px;
     background: var(--panel);
   }
   h2 {
@@ -271,7 +276,7 @@
   }
   h3 {
     margin: 0 0 -20px;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 500;
     opacity: 0.9;
   }
@@ -295,20 +300,27 @@
   .reset {
     font-weight: 500;
   }
-  form,
+  form {
+    grid-column: 1 / -1;
+  }
   .when {
     display: grid;
-    gap: 8px;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 8px 16px;
+    margin-top: -8px;
+  }
+  .when .note {
+    grid-column: 1 / -1;
   }
   label {
-    font-size: 14px;
-    opacity: 0.9;
+    font-size: 16px;
   }
   input:not([type="range"]) {
     font: inherit;
     font-size: 17px;
     color: inherit;
-    background: color-mix(in srgb, var(--panel-ink) 5%, transparent);
+    background: color-mix(in srgb, var(--panel-ink) 9%, transparent);
     border: 0;
     border-radius: 10px;
     padding: 0 14px;
@@ -338,7 +350,7 @@
   .note,
   .source {
     margin: 0;
-    font-size: 14px;
+    font-size: 15px;
     line-height: 1.7;
   }
   .locate p,
@@ -379,7 +391,7 @@
     font-size: 17px;
   }
   li span {
-    font-size: 14px;
+    font-size: 15px;
     opacity: 0.88;
   }
   /* 狭い画面では、下から出る面にして、上に空を残す */
@@ -390,12 +402,17 @@
       max-height: 62svh;
       border-radius: 20px 20px 0 0;
     }
+    /* 探しているあいだは上まで広げ、キーボードが出ても結果が見えるようにする */
+    dialog:has(.tall) {
+      height: 94svh;
+      max-height: 94svh;
+    }
     .sheet {
       padding: 0 20px max(24px, env(safe-area-inset-bottom));
     }
     header {
-      margin: 0 -20px -8px;
-      padding: 10px 20px 4px;
+      margin: 0 -20px -12px;
+      padding: 10px 20px 10px;
     }
     @keyframes come {
       from {
@@ -407,6 +424,10 @@
   @media (min-width: 768px) and (max-width: 900px) and (orientation: portrait) {
     dialog {
       max-height: 56svh;
+    }
+    dialog:has(.tall) {
+      height: 80svh;
+      max-height: 80svh;
     }
   }
   @media (prefers-reduced-motion: reduce) {
