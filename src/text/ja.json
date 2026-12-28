@@ -212,7 +212,7 @@
         "note": "降った雪が融けずに積もりつづける場所"
       }
     },
-    "source": "気象データ: <openMeteo>Open-Meteo</openMeteo>（<license>CC BY 4.0</license>）、アメリカ海洋大気庁の予報モデルGFS。地名: <naturalEarth>Natural Earth</naturalEarth>、<isj>国土交通省の位置参照情報</isj>、日本郵便の郵便番号データ。"
+    "source": "気象データ: <openMeteo>Open-Meteo</openMeteo>（<license>CC BY 4.0</license>）、アメリカ海洋大気庁の予報モデルGFS。地名: <naturalEarth>Natural Earth</naturalEarth>、<isj>国土交通省の位置参照情報</isj>、日本郵便の郵便番号。"
   },
   "box": {
     "title": "保存した結晶",

@@ -1879,7 +1879,7 @@
         {/if}
         {#if fate.ending !== "none"}
           {#if lost()}<p class={{ record: true, soon: !peak }}>{soft(t("letter.peak"))}</p>{/if}
-          <p class="touch">{soft(readWords)}</p>
+          <p class={{ touch: true, record: lost(), soon: lost() && !peak }}>{soft(readWords)}</p>
           <div class="acts">
             <button
               class={["capsule", { main: !kept }]}
