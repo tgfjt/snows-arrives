@@ -322,6 +322,7 @@ nav a {
 .status {
   transition: opacity 0.25s;
 }
+.choosing .status,
 .leaving .status {
   opacity: 0;
 }
@@ -385,6 +386,7 @@ main:not(.arrived) .card {
   opacity: 0;
 }
 .card h2 {
+  white-space: pre-line;
   margin: 0 0 6px;
   font-size: 24px;
   line-height: 1.4;
