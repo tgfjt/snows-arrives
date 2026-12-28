@@ -239,7 +239,7 @@ void main(){
   if(uMelt>.001&&far<uHalf*1.2){float cl=max(log2(uCell*uSize/(2.*uHalf)),0.);vec4 w=water(d,cl+1.,col);col=mix(col,w.rgb,w.a*uAlive*smoothstep(0.,.12,uMelt));}
   if(shown>.001&&far<uHalf*1.5){
     float base=max(log2(uSize/(2.*uHalf*uDpr)),0.);float cell=max(log2(uCell*uSize/(2.*uHalf)),0.);
-    float top=log2(uSize);vec3 lamp=mix(mix(uGlow,vec3(.62,.86,1.22),.7)*1.22,mix(uGlow,vec3(.9,.97,1.05),.45)*vec3(.92,.98,1.05),uDay);
+    float top=log2(uSize);vec2 L0=normalize(uLight);vec3 lamp=mix(mix(uGlow,vec3(.62,.86,1.22),.7)*1.22,mix(uGlow,vec3(.9,.97,1.05),.45)*vec3(.92,.98,1.05),uDay);
     /* 氷が散らす光。輪郭のまわりだけ、空気がうすく明るむ */
     float halo=0.;for(int i=0;i<6;i++){float t=float(i)*1.0472+.4;halo+=F(d*.96+vec2(cos(t),sin(t))*uHalf*.075,top-4.6).r;}
     /* 明るい空と雪の前では、結晶のうしろがわずかに翳って、輪郭が立つ */
@@ -282,10 +282,10 @@ void main(){
       float along=far*sin(1.0472-th)/.866/uHalf,away=far*sin(th)/.866/uHalf;
       float vk=along*8.5+.35*ns(vec2(along*9.,sec*3.));float vw=max(8.5*1.3/uHalf,1e-4);float vd=(fract(vk)-.5)/vw;
       float vein=(smoothstep(1.7,.2,abs(vd-.9))-.75*smoothstep(1.7,.2,abs(vd+.9)))*smoothstep(.02,.05,away)*smoothstep(.62*along+.02,.2*along,away)*smoothstep(.1,.2,along);
-      ice+=lamp*mix(.05,.068,uDay)*plain*vein*(.25+1.1*ns(d/uHalf*7.+uSteps));
+      ice+=lamp*mix(.05,.068,uDay)*plain*vein*.6*(.1+1.25*ns(d/uHalf*7.+uSteps));
       float edge=dot(d,fn)/uHalf;float hexes=0.;for(int i=0;i<3;i++){float h0=(.17+.155*float(i)+.03*h1(vec2(uSteps,float(i))));float e0=(edge-h0)*uHalf;
         hexes+=(smoothstep(2.2,.2,abs(e0-1.))*(.35+.65*max(s6,0.))-.8*smoothstep(2.2,.2,abs(e0+1.2)))*(1.-.2*float(i));}
-      ice+=lamp*mix(.06,.08,uDay)*plain*hexes*(.35+.9*ns(d/uHalf*4.+3.));
+      ice+=lamp*mix(.06,.08,uDay)*plain*hexes*.6*(.05+1.3*ns(d/uHalf*4.+3.));
       /* 着いた場面でも、結晶が空より明るく立つ */
       ice+=lamp*mix(.02,.05,uDay)*flatly*uAlive;
       ice+=lamp*mix(.02,.025,uDay)*plain*(s6+.35)*smoothstep(.55,1.,tier)*smoothstep(.3,.08,dw);
@@ -315,7 +315,8 @@ void main(){
       ice=mix(ice,sky*.6+lamp*mix(1.,1.,uDay)*(.42+.58*smoothstep(-.4,.4,e)),rim);
       /* 読む: 触れた高さより後に凍った氷は薄れ、その高さの輪だけが光る */
       vec4 g3=F(d,cell+1.1);float tr=g3.b/max(g3.r,.05);
-      float ft=max(length(vec2(dFdx(tr),dFdy(tr))),1e-5);
+      /* 縁では隣との差が跳ねて点線に見えるので、上限を置く */
+      float ft=clamp(length(vec2(dFdx(tr),dFdy(tr))),1e-5,.012);
       float later=smoothstep(uRead,uRead+max(ft*2.,.004),tr)*uReading;
       float ring=smoothstep(1.7,.5,abs(tr-uRead)/ft/uDpr)*uReading*smoothstep(.55,.8,g2.r);
       /* 光るのは、その高さで育った帯だけ。それより前にできた内側も、すこし沈める */
@@ -325,6 +326,18 @@ void main(){
       alpha=cover*shown*mix(1.,.22,later)*mix(1.,.5,(1.-band)*(1.-ring)*uReading*step(later,.01));
       col=mix(col,ice,alpha);
     }}
+    /* 融けかけた氷には、枝の先と縁に水の滴がつく。滴は背景をさかさに映し、上に小さな光、下に明るい縁を持つ */
+    float damp=smoothstep(.08,.3,uMelt)*(1.-smoothstep(.4,.6,uMelt))*shown;
+    if(damp>.01&&far<uHalf*1.15)for(int i=0;i<30;i++){float k=float(i);
+      float arm=mod(k,6.)*1.0472+uSpin,ring=floor(k/6.);float r1=h1(vec2(k,31.+uSteps)),r2=h1(vec2(k,37.+uSteps));
+      float R=ring<1.?.95-.03*r1:.2+.68*r1;float g=arm+(ring<1.?0.:(r2-.5)*.75);vec2 c=vec2(cos(g),sin(g))*R*uHalf;
+      if(F(c,cell+2.).r<.25)continue;
+      float rad=uHalf*(ring<1.?.075:.022+.038*h1(vec2(k,41.)))*(.55+.45*damp);vec2 e=(d-c)/rad;e.y*=e.y>0.?.88:1.;float l=length(e);if(l>1.25)continue;
+      float on=smoothstep(1.+1./rad,1.-1./rad,l)*damp;
+      vec3 inner=mix(strip(clamp(uAt+e.y*.12,0.,1.)).rgb,col,.55)*mix(1.,.62,smoothstep(.45,.95,l));
+      inner+=lamp*mix(.16,.22,uDay)*smoothstep(.1,.95,l)*smoothstep(.1,-.9,e.y)+lamp*mix(.8,.9,uDay)*smoothstep(.27,.12,length(e-L0*.48));
+      col=mix(col*(1.-.3*smoothstep(1.25,1.,l)*damp),inner,on);if(uPlate>.5)alpha=max(alpha,on);
+    }
   }
   if(uPlate<.5){
     /* 結晶が消えるとき、最後の氷が細かな光になって昇っていく */

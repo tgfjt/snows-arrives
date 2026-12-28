@@ -82,8 +82,8 @@ export function growsAt(fate: Fate, h: number): boolean {
 /** すきまがこれより少なければ、見た目は六角の板。これより多ければ、枝は細かく見える */
 const SOLID = 0.93;
 /** ここまで詰まっていれば、枝というより、縁に切れこみのある大きな形に見える */
-const BROAD = 0.7;
-const LACY = 0.56;
+const BROAD = 0.76;
+const LACY = 0.6;
 /** 空気から決まる形の名前を、実際に育って見えている形に合わせる。full は六角形に対する氷の詰まり具合 */
 function seen<K extends Kind | "tip">(kind: K, full: number): K | "plate" | "wide" | "sector" {
   if (kind === "plate") {
@@ -102,7 +102,7 @@ function seen<K extends Kind | "tip">(kind: K, full: number): K | "plate" | "wid
 }
 
 /** いま落ちている層をひとことで。full は、いま見えている結晶の詰まり具合 */
-export function layerLine(fate: Fate, h: number, full?: number): string {
+export function layerLine(fate: Fate, h: number, full?: number, last = full): string {
   if (fate.ending === "none") {
     return t("falling.layer.noSnow");
   }
@@ -123,7 +123,8 @@ export function layerLine(fate: Fate, h: number, full?: number): string {
   }
   // 0℃より暖かい空気では、融けはじめる前でも「伸びている」とは言わない
   const own = s.air.t > 0 ? "still" : shapeOf(fate, fate.steps.indexOf(s));
-  const kind = full === undefined ? own : seen(own, full);
+  // 枝の細かさは、落ちおわったときの姿で言う。途中と結果とで、同じ枝の呼び名が変わらない
+  const kind = full === undefined ? own : seen(own, full > BROAD ? full : Math.min(BROAD, last ?? full));
   // 角が枝に伸びて見えるまでは、六角の板。そのあとは、板とは言わない
   const early =
     full === undefined

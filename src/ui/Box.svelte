@@ -7,7 +7,7 @@
   import { specimens } from "../data/store.ts";
   import type { Specimen } from "../data/store.ts";
   import { lines, soft, t } from "../text/index.ts";
-  import { dateWord, local, momentIn } from "./time.ts";
+  import { dateWord, hourWord, local, momentIn } from "./time.ts";
 
   /** 一枚ずつの背景は、その結晶が落ちてきた空の色を上から下まで写したもの */
   interface Tile {
@@ -21,9 +21,10 @@
   let tiles = $state.raw<Array<Tile> | null>(null);
   let failed = $state(false);
 
-  function keptAt(ms: number): string {
+  function keptAt(ms: number): { date: string; time: string } {
     const l = local(ms / 1000, -new Date(ms).getTimezoneOffset());
-    return dateWord(l);
+    // 同じ空の結晶を 2 つ残したときに見分けられるよう、時刻まで書く
+    return { date: dateWord(l), time: hourWord(l) };
   }
   function tileOf(s: Specimen): Array<Tile> {
     const got = unpack(s.code);
@@ -39,7 +40,7 @@
         when: momentIn(l, new Date().getFullYear()),
         shape: shapeWord(fate, s.full),
         size: t("box.size", { size: fate.size.toFixed(1) }),
-        kept: t("box.saved", { date: keptAt(s.saved) }),
+        kept: t("box.saved", keptAt(s.saved)),
       },
     ];
   }

@@ -883,7 +883,7 @@ const walks = {
   },
   async 雪のない空(t) {
     const p = await t.open({ sky: "tokyo", hour: 60 });
-    ok((await storyOf(p)).includes(ja.letter.title.none), "雪のない時刻の文");
+    ok((await storyOf(p)).replaceAll("\n", "").includes(ja.letter.title.none.replace("\n", "")), "雪のない時刻の文");
     eq(await p.locator(".shelf button").count(), 3, "見本の数");
     eq(await p.locator(".acts").count(), 0, "ないものを収めようとしている");
     await steps.at(p, 2);

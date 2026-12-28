@@ -140,7 +140,7 @@
     <svg viewBox="0 0 24 56" preserveAspectRatio="none" aria-hidden="true">
       <path d={heap(zero, zero + 24, 56, isSnow)} />
       <path d={heap(zero, zero + 24, 56, isSleet)} class="wet" />
-      <path d={heap(zero, zero + 24, 56, isLost)} opacity="0.4" />
+      <path d={heap(zero, zero + 24, 56, isLost)} class="lost" />
     </svg>
     {#each missing as m (m.from)}
       <i class="missing" style:left="{(m.from / 24) * 100}%" style:width="{((m.to - m.from) / 24) * 100}%"></i>
@@ -174,6 +174,7 @@
         {#if lost}
           <span><i class="lost"></i>{t("calendar.lostKey")}</span>
         {/if}
+        <span><i class="noon"></i>{t("calendar.dayKey")}</span>
       </span>
       {soft(t("calendar.key"))}
     {:else}
@@ -300,7 +301,15 @@
     fill: #7fb4ea;
   }
   .key .lost {
-    opacity: 0.4;
+    background: #a9b6c6;
+  }
+  path.lost {
+    fill: #a9b6c6;
+  }
+  .key .noon {
+    width: 14px;
+    border-radius: 2px;
+    background: rgb(85 115 149);
   }
   .days {
     display: grid;
@@ -349,7 +358,7 @@
     background: transparent;
   }
   .days .lost {
-    opacity: 0.4;
+    background: #a9b6c6;
   }
   .ticks {
     position: relative;

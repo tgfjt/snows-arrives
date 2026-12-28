@@ -81,8 +81,8 @@ export function hash(n: number): number {
 function flutter(seed: number, i: number): number {
   let sum = 0;
   for (const [span, amp] of [
-    [9, 1.5],
-    [4, 1.1],
+    [9, 1.1],
+    [4, 0.5],
   ]) {
     const k = Math.floor(i / span);
     const u = i / span - k;
@@ -244,7 +244,7 @@ export function grow(fate: Fate, seed: number, onProgress?: (c: Crystal) => void
     }
     const wob = flutter(seed, n);
     const t = s.air.t + wob;
-    const sigma = s.air.sigma * (1 + 0.16 * flutter(seed + 7919, n));
+    const sigma = s.air.sigma * (1 + 0.08 * flutter(seed + 7919, n));
     const { rho, beta, alpha, kappa, mu, eps } = ruleFor(t, sigma);
     const quota = Math.min(budget, 420);
     // 平らな縁が角より先へ出ると丸い板になる。本物と同じく、六角の枠の中で育てる
@@ -329,6 +329,14 @@ export function grow(fate: Fate, seed: number, onProgress?: (c: Crystal) => void
       freeze(i, when(s, 1, dh));
     }
     around(shut);
+    // 埋めた所のあいだに、はしごの段のような細いすきまを残さない
+    for (let pass = 0; pass < 4; pass++) {
+      const narrow = slits(w, solid, tip);
+      for (const i of narrow) {
+        freeze(i, when(s, 1, dh));
+      }
+      around(narrow);
+    }
     onProgress?.(crystal);
   }
 
@@ -428,6 +436,30 @@ function pores(w: Wedge, solid: Uint8Array, tip: number): Array<number> {
     }
     if (!open && room.length < PORE) {
       out.push(...room);
+    }
+  }
+  return out;
+}
+
+/** 向かい合う氷のあいだの、格子の目 2 つまでの細いすきまを拾う。枝の付け根がくびれて、先だけが浮いて見えるのを防ぐ */
+function slits(w: Wedge, solid: Uint8Array, tip: number): Array<number> {
+  const out: Array<number> = [];
+  const reach = (i: number, way: number): number => {
+    let at = i;
+    for (let n = 1; n <= 3; n++) {
+      at = w.near[at * 6 + way];
+      if (at < 0) {
+        return 9;
+      }
+      if (solid[at]) {
+        return n;
+      }
+    }
+    return 9;
+  };
+  for (let i = 0; i < w.ends[Math.max(1, tip - 8)]; i++) {
+    if (!solid[i] && [0, 1, 2].some((way) => reach(i, way) + reach(i, way + 3) <= 3)) {
+      out.push(i);
     }
   }
   return out;

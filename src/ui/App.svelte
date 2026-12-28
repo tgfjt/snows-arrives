@@ -165,7 +165,7 @@
     if (phase !== "ready") {
       return "";
     }
-    if (skipped && index > nowIndex && fates[nowIndex]?.ending === "none") {
+    if (skipped && !(intro && landed < 0.3) && index > nowIndex && fates[nowIndex]?.ending === "none") {
       return t("status.skipped");
     }
     if (stale) {
@@ -238,7 +238,7 @@
   /** 低い日が、地平を焼く度合い */
   const warm = $derived(smooth(-10, -2, sun) * (1 - smooth(9, 17, sun)));
   /** 低い日の色が雲を染める度合い */
-  const dawn = $derived(smooth(-9, -2, sun) * (1 - smooth(8, 24, sun)));
+  const dawn = $derived(smooth(-9, -2, sun) * (1 - smooth(5, 14, sun)));
   /** 保存した結晶を開いて、育つのを待つあいだに置く、保存してある絵 */
   const proxy = $derived(grown ? undefined : ((origin === "box" && parcel ? saved?.plate : undefined) ?? carried));
   const kept = $derived(saved !== undefined);
@@ -249,7 +249,7 @@
   const here = $derived(sky ? airAt(sky.levels, altitude) : null);
   const growing = $derived(fate !== null && growsAt(fate, shownHeight));
   const lineAt = (f: Fate, h: number): string =>
-    layerLine(f, h, full.length > 0 ? fullAt(full, (f.top - h) / span) : undefined);
+    layerLine(f, h, full.length > 0 ? fullAt(full, (f.top - h) / span) : undefined, full.at(-1));
   const layer = $derived(fate ? lineAt(fate, altitude) : "");
   /** はじめの文を出しているか。人が動かすか、はじめの落下が終わるまで */
   let greeting = $state(false);
@@ -320,7 +320,7 @@
   let calmed = $state(false);
   /** 着いた時刻。跳ねと粉雪はここから数える */
   /** 融けかけて着く結晶の、融けた度合い。枝の形は残り、角だけが取れる */
-  const WET = 0.2;
+  const WET = 0.3;
   let landAt = 0;
   /** 結晶が消えた時刻。光の粒はここから数える */
   let vanished = -9e9;
@@ -587,7 +587,7 @@
       readU += (reading - readU) * (1 - Math.exp(-dt / (readGlow < 0.2 ? 0.001 : 0.06)));
     }
     const push = choosing && (sheet || W > 900) ? 1 : 0;
-    rewound = peak ? Math.min(1, rewound + (still ? 1 : Math.min(0.4, raw / 1000) / 1.6)) : 0;
+    rewound = peak ? Math.min(1, rewound + (still ? 1 : Math.min(0.4, raw / 1000) / 1.1)) : 0;
     peakGlow = easeBoth(rewound);
     aside += (push - aside) * (1 - Math.exp(-dt / (still ? 0.001 : 0.16)));
     // 着いた姿から見せるときは、育ちきるまで待つ。途中の小さな結晶を見せない
@@ -610,7 +610,7 @@
       vanished = now;
     }
     wasThere = there;
-    if (lost() && !peak && landed >= 0.97 && (still || now - landAt > 450)) {
+    if (lost() && !peak && landed >= 0.9) {
       // 消えたところ、雨粒になったところを見せてから、いちばん大きかったときの姿に戻す
       peak = true;
     }
@@ -1336,6 +1336,13 @@
     if (phase === "ready" && fate && !parcel && nextSnow < 0 && landed > 0.5 && !goal && !sought && !seeking) {
       void seek();
     }
+  });
+  /** 行き先のボタンの字。幅の広いボタンには、場所の名前まで 1 行で書く */
+  const seekWords = $derived.by(() => {
+    if (!goal) {
+      return soft(t(sought ? "letter.choose" : "letter.seeking"));
+    }
+    return empty && nextSnow < 0 ? t("letter.seek", { place: goal.name }) : t("letter.elsewhere");
   });
   function visit() {
     if (goal) {
@@ -2077,9 +2084,6 @@
       <div class="card" bind:this={block}>
         {#if said}
           <h2>{soft(said.title)}</h2>
-          {#if skipped && !parcel && at && index > nowIndex && fates[nowIndex]?.ending === "none"}
-            <p>{soft(t("letter.skipped", { place: placeName }))}</p>
-          {/if}
           {#each said.body as line (line)}<p>{soft(line)}</p>{/each}
           {#if empty && !parcel && nextSnow < 0}<p>{soft(t("letter.noNext"))}</p>{/if}
         {/if}
@@ -2124,8 +2128,8 @@
                 disabled={!goal && !sought}
                 onclick={visit}
               >
-                <b>{soft(t(goal ? "letter.seek" : sought ? "letter.choose" : "letter.seeking"))}</b>{@render go()}
-                {#if goal}<span>{t("letter.seekNote", { place: goal.name })}</span>{/if}
+                <b>{seekWords}</b>{@render go()}
+                {#if goal && !(empty && nextSnow < 0)}<span>{t("letter.seekNote", { place: goal.name })}</span>{/if}
               </button>
             {/if}
           {/if}
