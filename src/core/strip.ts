@@ -24,14 +24,15 @@ interface Tone {
   /** 朝夕に、低い雲が地平の光で染まる度合い */
   blush: number;
 }
+// 氷は光を通すので、うしろの空が暗いほどよく見える。昼も、高い空の深い青までしか明るくしない
 const NIGHT: Tone = {
-  zenith: [0.003, 0.007, 0.022],
-  horizon: [0.02, 0.042, 0.092],
-  cloud: [0.034, 0.052, 0.09],
+  zenith: [0.0018, 0.005, 0.018],
+  horizon: [0.01, 0.028, 0.078],
+  cloud: [0.012, 0.024, 0.056],
   blush: 0,
 };
-const DUSK: Tone = { zenith: [0.028, 0.075, 0.25], horizon: [0.9, 0.5, 0.36], cloud: [0.2, 0.24, 0.42], blush: 1 };
-const DAY: Tone = { zenith: [0.035, 0.15, 0.46], horizon: [0.42, 0.62, 0.8], cloud: [0.74, 0.8, 0.86], blush: 0 };
+const DUSK: Tone = { zenith: [0.01, 0.03, 0.135], horizon: [0.31, 0.078, 0.125], cloud: [0.05, 0.042, 0.13], blush: 1 };
+const DAY: Tone = { zenith: [0.006, 0.042, 0.19], horizon: [0.04, 0.15, 0.36], cloud: [0.04, 0.098, 0.19], blush: 0 };
 
 function toneFor(sun: number): Tone {
   const dawn = smooth(-13, -3.5, sun);
@@ -49,6 +50,20 @@ export interface Strip {
   light: Rgb;
   /** 0 = 夜, 1 = 昼 */
   day: number;
+  /** 積もった雪の、光の当たる所と陰 */
+  snow: { lit: Rgb; shade: Rgb };
+}
+
+/** 地面の雪。上に黒か白の字を置くので、どちらの字も読みにくい中間の明るさにはしない */
+function snowFor(sun: number): Strip["snow"] {
+  if (sun > 4) {
+    return { lit: [0.78, 0.88, 0.97], shade: [0.3, 0.45, 0.66] };
+  }
+  const dawn = smooth(-12, -4, sun);
+  return {
+    lit: mix([0.07, 0.105, 0.19], [0.3, 0.17, 0.2], dawn),
+    shade: mix([0.026, 0.042, 0.088], [0.075, 0.07, 0.155], dawn),
+  };
 }
 
 export function stripOf(sky: Pick<Sky, "levels" | "ground" | "time" | "lat" | "lon">, top: number): Strip {
@@ -71,8 +86,8 @@ export function stripOf(sky: Pick<Sky, "levels" | "ground" | "time" | "lat" | "l
     cloud[i] = wet;
     depth += (wet * span) / STRIP / 1500;
     const under = 1 - Math.exp(-depth * 1.1);
-    const clear = mix(tone.horizon, tone.zenith, smooth(-600, 7600, h) ** 0.8);
-    const cover = mix(tone.cloud, tone.horizon, 0.62 * tone.blush * smooth(3200, 0, h - sky.ground));
+    const clear = mix(tone.horizon, tone.zenith, smooth(-600, 7600, h) ** (0.8 - 0.5 * tone.blush));
+    const cover = mix(tone.cloud, tone.horizon, 0.5 * tone.blush * smooth(3200, 0, h - sky.ground));
     const veiled = mix(clear, cover, Math.max(wet * 0.86, under * 0.62));
     colours.push(times(veiled, 1 - 0.42 * (1 - Math.exp(-depth * 0.55))));
   }
@@ -85,7 +100,13 @@ export function stripOf(sky: Pick<Sky, "levels" | "ground" | "time" | "lat" | "l
   const moon: Rgb = [0.5, 0.64, 0.92];
   const low: Rgb = [1, 0.62, 0.36];
   const high: Rgb = [1, 0.97, 0.92];
-  return { colours, cloud, light: mix(mix(moon, low, smooth(-10, -4, sun)), high, smooth(-1, 12, sun)), day };
+  return {
+    colours,
+    cloud,
+    light: mix(mix(moon, low, smooth(-10, -4, sun)), high, smooth(-1, 12, sun)),
+    day,
+    snow: snowFor(sun),
+  };
 }
 
 /** 気象データがまだ、または届かないときの空。太陽の高さだけで決まる、薄曇りの空 */

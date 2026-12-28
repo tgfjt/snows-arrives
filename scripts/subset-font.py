@@ -1,6 +1,5 @@
 """画面の文言に使う字だけを抜き出して、小さな書体を作る。
 
-計器と操作は Zen Kaku Gothic New、手紙は Zen Old Mincho。
 地名など、ここに入らない字は @fontsource の分割ファイルから必要な分だけ読む（src/ui/faces.ts）。
 文言を変えたら: pip install fonttools brotli && python scripts/subset-font.py
 """
@@ -16,13 +15,11 @@ root = pathlib.Path(__file__).resolve().parent.parent
 ja = json.loads((root / "src/text/ja.json").read_text())
 wide = lambda s: {c for c in s if ord(c) > 0x2000}
 everything = wide(json.dumps(ja, ensure_ascii=False)) | {chr(c) for c in range(0x20, 0x7F)} | set("−—℃　東京名大阪札幌市雪")
-letter = wide(json.dumps([ja["letter"], ja["measure"], ja["number"], ja["notFound"]], ensure_ascii=False)) | set("−")
 
 css = []
 for family, pack, weight, chars in (
     ("Snow Sans", "zen-kaku-gothic-new", 400, everything),
     ("Snow Sans", "zen-kaku-gothic-new", 500, everything),
-    ("Snow Mincho", "zen-old-mincho", 400, letter),
 ):
     files = root / f"node_modules/@fontsource/{pack}/files"
     have = set()

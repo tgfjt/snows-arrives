@@ -1,53 +1,40 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { fateOf } from "../core/fate.ts";
-  import { ending } from "../core/letter.ts";
   import { unpack } from "../core/code.ts";
-  import { inkOn, colourAt, gradient, luminance, stripOf } from "../core/strip.ts";
+  import { gradient, stripOf } from "../core/strip.ts";
   import { specimens } from "../data/store.ts";
   import type { Specimen } from "../data/store.ts";
   import { lines, t } from "../text/index.ts";
-  import { dateWord, hourWord, local, yearWord } from "./time.ts";
+  import { local, momentIn } from "./time.ts";
 
-  /** 一ひらが一本の柱。色は、その雪が落ちてきた空を上から下まで写したもの */
-  interface Column {
+  /** 一枚ずつの背景は、その結晶が落ちてきた空の色を上から下まで写したもの */
+  interface Tile {
     s: Specimen;
     sky: string;
-    ink: string;
-    date: string;
-    hour: string;
-    ending: string;
-    scale: number;
+    when: string;
   }
-  let columns = $state.raw<Array<Column> | null>(null);
+  let tiles = $state.raw<Array<Tile> | null>(null);
   let failed = $state(false);
 
-  function columnOf(s: Specimen): Array<Column> {
+  function tileOf(s: Specimen): Array<Tile> {
     const got = unpack(s.code);
     if (!got) {
       return [];
     }
-    const fate = fateOf(got.sky);
-    const strip = stripOf(got.sky, fate.top);
     const l = local(got.sky.time, got.sky.offset);
-    const said = ending(fate.ending);
     return [
       {
         s,
-        sky: gradient(strip),
-        ink: inkOn(luminance(colourAt(strip, 1))),
-        date: `${l.year === new Date().getFullYear() ? "" : yearWord(l)}${dateWord(l)}`,
-        hour: hourWord(l),
-        ending: said,
-        // 結晶どうしの大きさの比は、実物のまま
-        scale: Math.min(1, 0.3 + s.size / 3.4),
+        sky: gradient(stripOf(got.sky, fateOf(got.sky).top)),
+        when: momentIn(l, new Date().getFullYear()),
       },
     ];
   }
   const load = () =>
     void specimens.all().then(
       (list) => {
-        columns = list.flatMap(columnOf);
+        tiles = list.flatMap(tileOf);
         failed = false;
       },
       () => (failed = true),
@@ -59,7 +46,7 @@
   });
 </script>
 
-<main class={{ none: failed || columns?.length === 0 }}>
+<main class={{ none: failed || tiles?.length === 0 }}>
   <header>
     <a href={import.meta.env.BASE_URL}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg>{t("box.back")}
@@ -71,27 +58,31 @@
       <p role="alert">{t("box.failed")}</p>
       <button class="capsule" onclick={load}>{t("failed.retry")}</button>
     </div>
-  {:else if columns?.length === 0}
+  {:else if tiles?.length === 0}
     <div class="empty">
-      <i aria-hidden="true"></i>
+      <svg viewBox="-60 -60 120 120" aria-hidden="true">
+        {#each [0, 60, 120, 180, 240, 300] as turn (turn)}
+          <path d="M0 0V-50M0-20l-9-9M0-20l9-9M0-32l-7-7M0-32l7-7M-5.8-10 0-13.4 5.8-10" transform="rotate({turn})" />
+        {/each}
+      </svg>
       <p>
         {#each lines("box.empty") as l, i (i)}
           {#if i > 0}<br />{/if}{l}
         {/each}
       </p>
     </div>
-  {:else if columns}
-    <ul style:--n={columns.length}>
-      {#each columns as c (c.s.id)}
-        <li style:background={c.sky} style:color={c.ink}>
+  {:else if tiles}
+    <p class="lead">{t("box.lead")}</p>
+    <ul>
+      {#each tiles as c (c.s.id)}
+        <li style:background={c.sky}>
           <a href="{import.meta.env.BASE_URL}#s={c.s.code}">
-            <img src={c.s.plate} alt="" width="560" height="560" style:--k={c.scale} />
-            <p><b>{c.s.name}</b><span>{c.date}</span><span>{c.hour}</span><span>{c.ending}</span></p>
+            <img src={c.s.plate} alt="" width="560" height="560" />
+            <p><b>{c.s.name}</b><span>{c.when}</span></p>
           </a>
         </li>
       {/each}
     </ul>
-    <p class="lead">{t("box.lead")}</p>
   {/if}
 </main>
 
@@ -99,15 +90,17 @@
   main {
     min-height: 100svh;
     display: grid;
-    grid-template-rows: auto 1fr auto;
-    background: #e7ebef;
-    color: #0a1826;
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    background: linear-gradient(#0b1730, #1b3354);
+    background-attachment: fixed;
+    color: #f4f8fc;
   }
   header {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    padding: 20px 40px;
+    padding: 12px 40px;
   }
   header a {
     display: inline-flex;
@@ -118,7 +111,7 @@
     justify-self: start;
     color: inherit;
     text-decoration: none;
-    font-size: 15px;
+    font-size: 16px;
   }
   header svg {
     width: 24px;
@@ -132,57 +125,48 @@
   h1 {
     view-transition-name: box;
     margin: 0;
-    font-size: 20px;
+    font-size: 18px;
     font-weight: 500;
+  }
+  .lead {
+    margin: 0;
+    padding: 4px 40px 18px;
   }
   ul {
     list-style: none;
     margin: 0;
-    padding: 0;
-    display: flex;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x proximity;
+    padding: 0 40px 40px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+    gap: 12px;
   }
   li {
-    min-width: 0;
-    flex: 1 0 clamp(180px, 16vw, 260px);
-    max-width: 480px;
-    min-height: 440px;
-    scroll-snap-align: start;
-    transition: flex-grow 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  li:hover,
-  li:focus-within {
-    flex-grow: 1.5;
+    border-radius: 14px;
+    overflow: hidden;
   }
   li a {
-    height: 100%;
-    display: grid;
-    grid-template-rows: 1fr auto;
-    justify-items: center;
-    align-items: end;
+    display: block;
     color: inherit;
     text-decoration: none;
-    padding: 0 40px 26px;
+    padding: 14px 14px 16px;
   }
   li a:focus-visible {
-    outline-offset: -8px;
+    outline-offset: -6px;
+    border-radius: 12px;
   }
   img {
-    width: calc(var(--k) * min(100%, 52vh));
+    display: block;
+    width: 100%;
     height: auto;
-    margin-bottom: 64px;
-    transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: scale 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   li:hover img {
-    transform: rotate(12deg);
+    scale: 1.04;
   }
   li p {
-    justify-self: start;
-    margin: 0;
+    margin: 10px 0 0;
     display: grid;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.6;
     font-variant-numeric: tabular-nums;
   }
@@ -190,46 +174,46 @@
     font-size: 17px;
     font-weight: 500;
   }
-  .lead {
-    margin: 0;
-    padding: 18px 40px 24px;
-    font-size: 13px;
-  }
   .empty {
+    grid-row: 2 / 4;
+    align-self: center;
     display: grid;
-    place-content: center;
     justify-items: center;
-    gap: 36px;
-    padding: 0 24px 12vh;
+    gap: 28px;
+    padding: 0 24px 14vh;
     text-align: center;
   }
-  /* まだ空のままの柱 */
-  .empty i {
-    width: 120px;
-    height: min(44vh, 380px);
-    background: linear-gradient(#c9d5e2, #e7ebef);
+  .empty svg {
+    width: 168px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1;
+    stroke-linecap: round;
+    opacity: 0.6;
   }
   .empty p {
     margin: 0;
-    font-size: 17px;
-    line-height: 1.9;
+    font-size: 16px;
+    line-height: 1.8;
+    word-break: auto-phrase;
   }
   @media (max-width: 767px) {
     header {
-      padding: 12px 20px;
+      padding: 8px 20px;
     }
     .lead {
-      padding: 16px 20px 22px;
+      padding: 4px 20px 16px;
+    }
+    ul {
+      padding: 0 12px 24px;
+      gap: 8px;
+      grid-template-columns: 1fr 1fr;
     }
     li a {
-      padding-inline: 20px;
-    }
-    li {
-      flex-basis: 62vw;
+      padding: 10px 12px 14px;
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    li,
     img {
       transition: none;
     }

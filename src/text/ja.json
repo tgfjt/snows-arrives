@@ -2,99 +2,111 @@
   "locale": "ja-JP",
   "app": {
     "title": "頭上の雪",
-    "description": "気象予報の気温と湿度から、いまこの空に降る雪の結晶をたどる。",
-    "installDescription": "いまこの空に降る雪の結晶をたどる。"
+    "description": "気象予報の気温と湿度から、上空でできる雪の結晶を計算して表示します。",
+    "installDescription": "上空でできる雪の結晶を、気象予報から計算して表示します。"
   },
   "header": {
     "heading": "{place}の空",
     "unknownPlace": "空",
-    "headingLabel": "{heading}。場所と日付を選ぶ"
+    "headingLabel": "{heading}。場所と日時を選ぶ",
+    "forecast": "{moment}の予報"
   },
   "opening": {
-    "now": "いま",
-    "later": "{day}{hour}",
-    "lines": ["{time}、", "この空に降る雪。"]
+    "now": "いま、{place}の上空{height}mで\n雪の結晶ができました。",
+    "forecast": "{time}、\n{place}の上空{height}mで雪の結晶ができます。",
+    "past": "{time}、\n{place}の上空{height}mで雪の結晶ができました。",
+    "noSnowNow": "いま、{place}の空に雪はありません。\n{time}にできる結晶を表示しています。",
+    "tinySnowNow": "いま、{place}の空の雪はごく小さな粒です。\n{time}にできる結晶を表示しています。"
   },
   "loading": {
-    "message": "この空の気象を調べている。"
+    "message": "気象データを読み込んでいます"
   },
   "failed": {
-    "title": "気象データを読み込めなかった。",
-    "body": "通信が切れているか、配信元からデータが届かない。アプリに入っている空なら、このまま見られる。",
-    "retry": "もう一度試す",
+    "title": "気象データを読み込めませんでした",
+    "body": "通信の状態を確かめて、もう一度お試しください。次の3つの空は、通信がなくても見られます。",
+    "retry": "もう一度読み込む",
     "sample": "{place}　{date}"
   },
   "falling": {
-    "hint": "スクロールで落ちる",
-    "remaining": "地上まで{duration}",
+    "hint": "スクロールすると、速く落ちます",
+    "remaining": "地上まで、あと{duration}",
     "tab": "{height}m　{heading}",
     "spoken": "高度{height}、{temp}。{layer}",
     "layer": {
-      "noSnow": "この空では雪はできない。",
-      "beforeBirth": "この下の雲で雪ができる。",
-      "gone": "乾いた空気で消えた。",
-      "melted": "ここからは雨になる。",
-      "melting": "角から融けはじめる。",
-      "fern": "細かい枝がよく伸びる。",
-      "sector": "幅の広い枝が張り出す。",
-      "plate": "六角のまま広がる。",
-      "tip": "枝の先が六角に広がる。",
-      "column": "広がらずに厚みが増す。",
-      "dry": "乾いた空気で縁から小さくなる。",
-      "still": "形を変えずに落ちていく。"
+      "noSnow": "この空には、雪のできる雲がありません。",
+      "beforeBirth": "この下の雲の中で、雪の結晶ができます。",
+      "gone": "乾いた空気の中で、結晶が消えました。",
+      "melted": "暖かい空気の中で、結晶が雨粒になりました。",
+      "melting": "暖かい空気の中で、結晶が融けはじめました。",
+      "fern": "湿った雲の中で、細かい枝が伸びています。",
+      "sector": "雲の中で、幅の広い枝が伸びています。",
+      "plate": "六角形の板が、少しずつ広がっています。",
+      "tip": "枝の先が、六角形に広がっています。",
+      "column": "結晶の厚みが増しています。",
+      "dry": "乾いた空気の中で、縁から小さくなっています。",
+      "still": "形を変えずに落ちています。"
     }
   },
   "reading": {
-    "line": "{temp}℃ で伸びた",
-    "label": "結晶の育った高さ",
-    "spoken": "{height}、{temp}で伸びた"
+    "line": "{temp}℃の空気でできた部分です",
+    "label": "結晶の部分と、その部分ができた高さ",
+    "spoken": "高度{height}、{temp}の空気でできた部分です。"
   },
   "letter": {
-    "label": "手紙",
-    "noSnow": ["この時刻には", "雪のできる雲がない。", "便りのない日もある。"],
-    "birth": ["高度{height}、", "{temp}の雲でできた。"],
-    "layer": {
-      "fern": ["{height}、{temp}。", "湿った雲で細かい枝が伸びた。"],
-      "sector": ["{height}、{temp}。", "幅の広い枝が張り出した。"],
-      "plate": ["{height}、{temp}。", "六角のまま広がった。"],
-      "tip": ["{height}、{temp}。", "枝の先が六角に広がった。"],
-      "column": ["{height}、{temp}。", "広がらずに厚みが増した。"],
-      "dry": ["{height}からは", "乾いた空気で縁から小さくなった。"]
+    "label": "落ちた結果",
+    "why": "雪の結晶は、0℃より冷たく湿った雲の中でできます。",
+    "title": {
+      "snow": "雪のまま地上に届きました",
+      "sleet": "みぞれになって地上に届きました",
+      "rain": "高度{height}mで雨粒になりました",
+      "gone": "高度{height}mで消えました",
+      "none": "雪のできる雲がありません"
     },
-    "ending": {
-      "snow": ["{duration}かけて", "雪のまま地上に届いた。"],
-      "sleet": ["{duration}かけて", "みぞれになって地上に届いた。"],
-      "rain": ["{height}で融けきり、", "雨になって地上に届いた。"],
-      "gone": ["{height}で消えた。", "地上には届かなかった。"]
+    "body": {
+      "snow": "上空{birth}mから、{duration}かけて落ちてきました。",
+      "sleet": "上空{birth}mから、{duration}かけて落ちてきました。",
+      "rain": "表示しているのは、融ける前の姿です。",
+      "gone": "乾いた空気に触れたためです。"
     },
-    "hint": "結晶に触れると、できた高さがわかる。",
-    "nextSnow": "次の雪（{day}{hour}）へ",
-    "snowlands": "雪の降る土地へ",
-    "another": "同じ空の別のひとひら",
-    "home": "いまいる場所の空へ"
+    "shape": {
+      "fern": "高度{height}m、{temp}℃の雲で、細かい枝が伸びました。",
+      "sector": "高度{height}m、{temp}℃の雲で、幅の広い枝が伸びました。",
+      "plate": "高度{height}m、{temp}℃の雲で、六角形に広がりました。",
+      "tip": "高度{height}m、{temp}℃の雲で、枝の先が広がりました。",
+      "column": "高度{height}m、{temp}℃の雲で、厚みが増しました。"
+    },
+    "hint": "結晶に触れると、できた高さが分かります。",
+    "reading": "高度{height}m、{temp}℃の空気でできた部分です。",
+    "readingLayer": "高度{height}m、{temp}℃。{layer}",
+    "nextSnow": "次の雪を見る（{time}）",
+    "snowlands": "ほかの場所を選ぶ",
+    "another": "別の結晶を見る",
+    "home": "現在地の空を見る",
+    "largest": "表示しているのは、いちばん大きかったときの姿です。"
   },
   "ending": {
-    "snow": "雪のまま届く",
-    "sleet": "みぞれになる",
-    "rain": "雨になる",
-    "gone": "途中で消える",
-    "none": "雪は降らない"
+    "snow": "雪が地上に届きます",
+    "sleet": "みぞれが地上に届きます",
+    "rain": "雪は途中で雨になります",
+    "gone": "雪は途中で消えます",
+    "none": "雪はできません"
   },
   "status": {
-    "noRecord": "この時刻の記録はない",
-    "stale": "以前読み込んだ空",
-    "noSnowNow": "いまの空に雪はない",
-    "tinySnowNow": "いまの雪はごく小さい",
-    "guessedPlace": "場所は推定",
-    "received": "届いた空",
-    "bundled": "アプリに入っている空"
+    "noRecord": "この時刻のデータはありません",
+    "stale": "前に読み込んだデータです",
+    "received": "共有された結晶",
+    "bundled": "通信なしで見られる空"
   },
   "calendar": {
     "label": "日時",
     "value": "{date} {hour}、{ending}",
-    "noRecord": "記録がない",
+    "noRecord": "データがありません",
     "month": "{month}月",
-    "day": "{day}"
+    "day": "{day}",
+    "key": "棒が高いほど、大きな結晶ができます。",
+    "snowKey": "雪",
+    "sleetKey": "みぞれ",
+    "noSnow": "この期間に、雪が地上に届く時刻はありません。"
   },
   "meter": {
     "label": "高度",
@@ -102,88 +114,114 @@
     "air": "{temp}℃　湿度{humidity}%"
   },
   "tools": {
-    "soundOn": "音を鳴らす",
-    "soundOff": "音を消す",
-    "send": "送る",
-    "box": "標本箱",
-    "boxWithCount": "標本箱 {count}",
-    "keep": "標本箱に収める",
-    "kept": "標本箱に収めた"
+    "soundOn": "音を出す",
+    "soundOff": "音を止める",
+    "send": "共有する",
+    "box": "保存した結晶",
+    "boxWithCount": "保存した結晶 {count}",
+    "keep": "保存する",
+    "kept": "保存しました"
   },
   "notice": {
     "close": "閉じる",
     "undo": "元に戻す",
-    "saved": "標本箱に収めた。",
-    "saveFailed": "標本箱に収められなかった。リンクを送れば残せる。",
-    "removed": "標本箱から外した。",
-    "removeFailed": "外せなかった。",
-    "copied": "リンクをコピーした。場所と時刻の記録が入っている。",
-    "copyByHand": "このリンクをコピーして送る",
-    "soundFailed": "この端末では音を鳴らせない。",
-    "growFailed": "この端末では結晶を描けなかった。",
-    "brokenLink": "リンクが正しくない。",
-    "brokenLinkAtOpen": "リンクが正しくないため、開けなかった。"
+    "saved": "結晶を保存しました。",
+    "saveFailed": "保存できませんでした。共有したリンクを開くと、同じ結晶をもう一度見られます。",
+    "removed": "保存した結晶から削除しました",
+    "removeFailed": "削除できませんでした",
+    "copied": "リンクをコピーしました",
+    "copyByHand": "コピーできませんでした。次のリンクを選んでコピーしてください。",
+    "soundFailed": "音を出せませんでした",
+    "growFailed": "結晶を表示できませんでした",
+    "brokenLink": "リンクが正しくありません",
+    "brokenLinkAtOpen": "リンクが正しくないため、共有された結晶を表示できませんでした"
   },
   "share": {
     "title": "{heading}　{moment}"
   },
   "places": {
-    "title": "場所と日付を選ぶ",
+    "title": "場所と日時",
     "close": "閉じる",
     "search": "地名、または緯度と経度",
     "searchExample": "札幌",
-    "notFound": "見つからなかった。近くの大きな町の名か、緯度と経度で探せる。",
-    "listFailed": "地名の一覧を読み込めなかった。「43.4, 142.6」のように緯度と経度で直接指定できる。",
+    "notFound": "見つかりませんでした。近くの大きな町の名前か、緯度と経度を入力してください。",
+    "listFailed": "地名の一覧を読み込めませんでした。「43.4, 142.6」のように、緯度と経度で入力してください。",
     "hit": "{name}　{coordinates}",
-    "locate": "いまいる場所の空",
-    "locating": "場所を調べている…",
-    "locatePrivacy": "位置情報は、およそ 1km に丸めて、その場所の気象データを取るために使う。「送る」のリンクには、その場所も入る。",
+    "locate": "現在地の空を見る",
+    "locating": "現在地を調べています",
+    "locatePrivacy": "位置情報は約1km単位に丸めて、気象データの読み込みに使います。結晶を共有すると、その場所もリンクに入ります。",
     "near": "{name}付近",
-    "locateUnavailable": "この端末では位置を調べられない。地名から選べる。",
-    "locateDenied": "位置情報の利用が許可されていない。地名から選べる。",
-    "locateFailed": "位置を取得できなかった。地名から選べる。",
-    "date": "日付（空欄なら、いま）",
-    "dateReset": "いまの空に戻す",
-    "dateOutOfRange": "2024年1月1日からきょうまでの日付を選べる。",
-    "snowlandsTitle": "雪ゆかりの地",
+    "locateUnavailable": "現在地を調べられませんでした。地名で選んでください。",
+    "locateDenied": "位置情報の利用が許可されていません。地名で選んでください。",
+    "locateFailed": "現在地を取得できませんでした。地名で選んでください。",
+    "date": "日付",
+    "dateReset": "今日に戻す",
+    "dateOutOfRange": "2024年1月1日から今日までの日付を選んでください。",
+    "snowlandsTitle": "雪にゆかりのある場所",
     "snowlands": {
-      "tokachi": { "name": "十勝岳 白銀荘", "note": "中谷宇吉郎が雪の写真を撮った山小屋" },
-      "sukayu": { "name": "酸ヶ湯", "note": "日本有数の豪雪地" },
-      "zao": { "name": "蔵王", "note": "樹氷の山" },
-      "tokamachi": { "name": "十日町", "note": "豪雪地帯の織物の町" },
-      "shirakawago": { "name": "白川郷", "note": "合掌造りの集落" },
-      "katayamazu": { "name": "加賀 片山津", "note": "中谷宇吉郎の生まれた町" },
-      "koga": { "name": "古河", "note": "『雪華図説』を著した土井利位の城下町" },
-      "fuji": { "name": "富士山頂", "note": "日本の最高峰" },
-      "jericho": { "name": "ジェリコ", "note": "ベントレーが五千以上の結晶を撮った村" },
-      "southPole": { "name": "南極点", "note": "雪はめったに降らないが融けることもない" }
+      "tokachi": {
+        "name": "十勝岳 白銀荘",
+        "note": "中谷宇吉郎が雪の写真を撮った山小屋"
+      },
+      "sukayu": {
+        "name": "酸ヶ湯",
+        "note": "日本でもとくに雪の多い温泉地"
+      },
+      "zao": {
+        "name": "蔵王",
+        "note": "樹氷で知られる山"
+      },
+      "tokamachi": {
+        "name": "十日町",
+        "note": "雪の多い、織物の町"
+      },
+      "shirakawago": {
+        "name": "白川郷",
+        "note": "合掌造りの集落"
+      },
+      "katayamazu": {
+        "name": "加賀 片山津",
+        "note": "中谷宇吉郎の生まれた町"
+      },
+      "koga": {
+        "name": "古河",
+        "note": "『雪華図説』を書いた土井利位が治めた町"
+      },
+      "fuji": {
+        "name": "富士山頂",
+        "note": "日本の最高峰"
+      },
+      "jericho": {
+        "name": "ジェリコ",
+        "note": "ベントレーが5,000以上の結晶を撮影した村"
+      },
+      "southPole": {
+        "name": "南極点",
+        "note": "降った雪が融けずに積もりつづける場所"
+      }
     },
-    "source": "気象データはアメリカ海洋大気庁の予報モデル GFS による <openMeteo>Open-Meteo</openMeteo>（<license>CC BY 4.0</license>）を使用。地名は <naturalEarth>Natural Earth</naturalEarth>。"
+    "source": "気象データ: <openMeteo>Open-Meteo</openMeteo>（<license>CC BY 4.0</license>）、アメリカ海洋大気庁の予報モデルGFS。地名: <naturalEarth>Natural Earth</naturalEarth>。"
   },
   "box": {
-    "title": "標本箱",
-    "back": "空へ戻る",
-    "failed": "標本箱を開けなかった。",
-    "empty": ["まだひとひらもない。", "地上まで落ちたら、「標本箱に収める」で残せる。"],
-    "lead": "収めた雪は、そのときの空の記録ごと残る。選ぶともう一度見られる。"
+    "title": "保存した結晶",
+    "back": "戻る",
+    "failed": "保存した結晶を読み込めませんでした",
+    "empty": ["保存した結晶はありません", "結晶が落ちたあとに「保存する」を押すと、ここに並びます。"],
+    "lead": "結晶を押すと、できたときの空から見られます。"
   },
   "notFound": {
-    "title": ["ここには", "空がない。"],
-    "home": "空へ戻る"
+    "title": ["ページが", "見つかりません"],
+    "home": "雪の結晶を見る"
   },
   "date": {
     "year": "{year}年",
     "date": "{month}月{day}日",
-    "midnight": "真夜中",
+    "midnight": "午前0時",
     "noon": "正午",
     "morning": "午前{hour}時",
     "afternoon": "午後{hour}時",
     "withMinutes": "{hour}{minutes}分",
     "weekdays": ["日", "月", "火", "水", "木", "金", "土"],
-    "today": "きょう",
-    "tomorrow": "あす",
-    "yesterday": "きのう",
-    "otherDay": "{day}日",
     "moment": "{date}　{hour}",
     "momentWithYear": "{year}　{date}　{hour}",
     "momentWithWeekday": "{date} {weekday}曜 {hour}"
@@ -193,7 +231,7 @@
     "zeroDegrees": "零度",
     "degreesBelow": "氷点下{n}度",
     "degreesAbove": "{n}度",
-    "underTenMinutes": "十分足らず",
+    "underTenMinutes": "10分足らず",
     "minutes": "{minutes}分",
     "hours": "{hours}時間",
     "hoursAndMinutes": "{hours}時間{minutes}分",
@@ -204,12 +242,6 @@
     "coordinates": "{latitude} {longitude}"
   },
   "number": {
-    "digits": ["〇", "一", "二", "三", "四", "五", "六", "七", "八", "九"],
-    "zero": "零",
-    "ten": "十",
-    "hundred": "百",
-    "thousand": "千",
-    "tenThousand": "万",
     "minus": "−"
   }
 }

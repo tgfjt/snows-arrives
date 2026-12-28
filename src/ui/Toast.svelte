@@ -23,7 +23,7 @@
           {note.text}
           <input readonly value={note.link} onfocus={(e) => e.currentTarget.select()} />
         </label>
-        <button onclick={onclose}>{t("notice.close")}</button>
+        <button class="capsule" onclick={onclose}>{t("notice.close")}</button>
       {:else}
         <span>{note.text}</span>
         {#if note.undo}<button onclick={note.undo}>{t("notice.undo")}</button>{/if}

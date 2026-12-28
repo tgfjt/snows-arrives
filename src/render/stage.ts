@@ -1,4 +1,4 @@
-import { luminance, STRIP, VIEW as SEE } from "../core/strip.ts";
+import { STRIP, VIEW as SEE } from "../core/strip.ts";
 import type { Rgb, Strip } from "../core/strip.ts";
 import { GRID } from "./plate.ts";
 import { FIELD, FOG, QUAD, RINGS, VIEW } from "./shaders.ts";
@@ -29,12 +29,14 @@ export interface Frame {
   /** 段の数（250m ごと） */
   steps: number;
   melt: number;
-  /** 地上に届かなかった結晶の面影なら 1 */
-  lost: number;
-  /** いちばん大きかったときの輪郭の見えぐあい */
-  ghost: number;
-  /** 雪を薄くする、字のある場所（左・上・右・下 px） */
-  text: [Box, Box];
+  /** 積もった雪の縁がある、画面の縦の位置 px。雪が見えないときは画面より下 */
+  ground: number;
+  /** 遠くの山がせり上がった度合い 0..1 */
+  hill: number;
+  /** 着いたときに舞う粉雪の進みぐあい 0..1 */
+  puff: number;
+  /** 空を暗く静かにしておく、字のある場所（左・上・右・下 px） */
+  text: [Box, Box, Box];
   alive: number;
   light: [number, number];
 }
@@ -48,7 +50,7 @@ export interface Stage {
   setSky(strip: Strip, air: Uint8Array): void;
   draw(f: Frame): void;
   /** 背景のない結晶だけの絵 */
-  plate(f: Pick<Frame, "cells" | "now" | "steps" | "lost" | "ghost">, size: number): HTMLCanvasElement;
+  plate(f: Pick<Frame, "cells" | "now" | "steps">, size: number): HTMLCanvasElement;
   /** 紙に刷るための線の絵 */
   rings(f: Pick<Frame, "cells" | "now" | "steps">, size: number): HTMLCanvasElement;
   destroy(): void;
@@ -120,8 +122,7 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
   const buffer = gl.createFramebuffer();
   let glow: Rgb = [1, 1, 1];
   let day = 1;
-  /** 暗い空なら 1。氷を空より明るく描く */
-  let lift = 0;
+  let snow: Strip["snow"] = { lit: [1, 1, 1], shade: [1, 1, 1] };
   let size = 0;
   let fogged = "";
   /** いま target にある場: 何番目の結晶を、どの時刻で、中心から何セルまで描いたか */
@@ -158,8 +159,8 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
   };
 
   const paintFog = (f: Frame): void => {
-    const w = Math.ceil(f.width / 6);
-    const h = Math.ceil(f.height / 6);
+    const w = Math.ceil(f.width / 8);
+    const h = Math.ceil(f.height / 8);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, fog);
     if (fogged !== `${w}x${h}`) {
@@ -172,6 +173,7 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
     mist.use();
     gl.uniform2f(mist.at("uView"), f.width, f.height);
     gl.uniform2f(mist.at("uGrid"), w, h);
+    gl.uniform2f(mist.at("uLight"), ...f.light);
     gl.uniform1f(mist.at("uFlow"), f.flow);
     gl.bindTexture(gl.TEXTURE_2D, null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -200,6 +202,8 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
     gl.uniform2f(view.at("uCentre"), ...f.centre);
     gl.uniform2f(view.at("uLight"), ...f.light);
     gl.uniform3f(view.at("uGlow"), ...glow);
+    gl.uniform3f(view.at("uLit"), ...snow.lit);
+    gl.uniform3f(view.at("uShade"), ...snow.shade);
     gl.uniform4fv(view.at("uText"), f.text.flat());
     const ones: Record<string, number> = {
       uDpr: f.dpr,
@@ -218,9 +222,9 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
       uReading: f.reading,
       uSteps: f.steps,
       uMelt: f.melt,
-      uLost: f.lost,
-      uGhost: f.ghost,
-      uLift: lift,
+      uGround: f.ground,
+      uHill: f.hill,
+      uPuff: f.puff,
       uAlive: f.alive,
       uPlate: plate ? 1 : 0,
     };
@@ -269,8 +273,7 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
       version++;
     },
     setSky(strip, bands) {
-      ({ light: glow, day } = strip);
-      lift = luminance(strip.colours[STRIP >> 1]) < 0.1 ? 1 : 0;
+      ({ light: glow, day, snow } = strip);
       const rgba = new Float32Array(strip.colours.flatMap((c, i) => [...c, strip.cloud[i]]));
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, colours);
@@ -298,7 +301,10 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
         spin: Math.PI / 6,
         at: 1,
         flow: 0,
-        text: [NOWHERE, NOWHERE],
+        text: [NOWHERE, NOWHERE, NOWHERE],
+        ground: 9e4,
+        hill: 0,
+        puff: 0,
         streak: 0,
         sway: 0,
         read: 1,

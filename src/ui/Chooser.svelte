@@ -277,6 +277,9 @@
     place-items: center;
     border-radius: 50%;
   }
+  .reset {
+    font-weight: 500;
+  }
   form,
   .when {
     display: grid;
@@ -333,8 +336,6 @@
   }
   .reset {
     min-height: 44px;
-    text-decoration: underline;
-    text-underline-offset: 4px;
     justify-self: start;
   }
   ul {

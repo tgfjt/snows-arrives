@@ -170,6 +170,8 @@ export function grow(fate: Fate, seed: number, onProgress?: (c: Crystal) => void
   around(seedCells);
 
   let tip = 2;
+  /** 六つの角へ向かう軸の上で、いちばん先まで凍った所 */
+  let corner = 2;
   // 消える手紙: 最後に乾き始めた高さから先は、縁から順に痩せて消える
   let fadeFrom = steps.length;
   if (fate.goneAt !== null) {
@@ -197,7 +199,8 @@ export function grow(fate: Fate, seed: number, onProgress?: (c: Crystal) => void
           if (!solid[i] || touch[i] === 6 || norm[i] < 4) {
             continue;
           }
-          wear[i] += ((6 - touch[i]) / 3) * amount * 0.5;
+          // 出っぱった所ほど早く減る。枝は先から短く丸くなり、くぼみは削れない
+          wear[i] += ((6 - touch[i]) / 3.4) ** 3 * amount * 0.5;
           if (wear[i] >= 1) {
             worn.push(i);
           }
@@ -217,6 +220,7 @@ export function grow(fate: Fate, seed: number, onProgress?: (c: Crystal) => void
         }
         around(lost);
         tip = target;
+        corner = Math.min(corner, target);
       }
       continue;
     }
@@ -225,10 +229,12 @@ export function grow(fate: Fate, seed: number, onProgress?: (c: Crystal) => void
     const sigma = s.air.sigma * (1 + 0.16 * flutter(seed + 7919, n));
     const { rho, beta, alpha, kappa, mu, eps } = ruleFor(t, sigma);
     const quota = Math.min(budget, 420);
+    // 平らな縁が角より先へ出ると丸い板になる。本物と同じく、六角の枠の中で育てる
+    const edgeOf = Math.max(tip, Math.ceil(target));
     // 面内にほとんど伸びない空気でも、面は少しずつ埋まり厚くなる
     const idle = 14 + Math.round(60 * widening(t, sigma));
     for (let k = 0; k < quota; k++) {
-      if (tip >= target && k >= idle) {
+      if (corner >= target - 1 && k >= idle) {
         break;
       }
       budget--;
@@ -278,7 +284,7 @@ export function grow(fate: Fate, seed: number, onProgress?: (c: Crystal) => void
             sets = sum < THETA;
           }
         }
-        if (sets && norm[i] < RADIUS - 10) {
+        if (sets && norm[i] < RADIUS - 10 && norm[i] <= edgeOf) {
           frozen.push(i);
         } else {
           vapor[i] = mu * quasi[i] + GAMMA * mass[i];
@@ -291,6 +297,9 @@ export function grow(fate: Fate, seed: number, onProgress?: (c: Crystal) => void
         freeze(i, at);
         if (norm[i] > tip) {
           tip = norm[i];
+        }
+        if (r[i] === 0 && q[i] > corner) {
+          corner = q[i];
         }
       }
       if (frozen.length > 0) {
@@ -409,21 +418,51 @@ function fade(
       far = Math.max(far, w.q[i] + w.r[i]);
     }
   }
+  const hold = new Float32Array(w.count);
+  for (let i = 0; i < w.count; i++) {
+    if (solid[i]) {
+      hold[i] = 0.5 * (depth[i] / (deepest + 1)) + 0.5 * (1 - (w.q[i] + w.r[i]) / (far + 1));
+    }
+  }
+  connect(w, solid, hold);
   const start = steps[Math.min(from, steps.length - 1)].r || 1;
   for (let i = 0; i < w.count; i++) {
     if (!solid[i]) {
       continue;
     }
-    const hold = 0.5 * (depth[i] / (deepest + 1)) + 0.5 * (1 - (w.q[i] + w.r[i]) / (far + 1));
     let n = from;
-    while (n < steps.length - 1 && steps[n].r / start > 1 - hold) {
+    while (n < steps.length - 1 && steps[n].r / start > 1 - hold[i]) {
       n++;
     }
     const a = steps[Math.max(from, n - 1)].r / start;
     const b = Math.max(0, steps[n].r / start);
-    const sub = a > b ? (a - (1 - hold)) / (a - b) : 0;
+    const sub = a > b ? (a - (1 - hold[i])) / (a - b) : 0;
     const prev = steps[Math.max(from, n - 1)];
     const at = when(prev, Math.min(1, Math.max(0, sub)), prev.h - steps[n].h);
     life[i * 4 + (life[i * 4 + 2] === NEVER ? 1 : 3)] = at;
+  }
+}
+
+/** 根もとが先に消えて枝の先だけが宙に残らないように、中心へつながる道より長くは残さない。 */
+function connect(w: Wedge, solid: Uint8Array, hold: Float32Array): void {
+  const LEVELS = 512;
+  const shelf: Array<Array<number>> = Array.from({ length: LEVELS + 1 }, () => []);
+  const done = new Uint8Array(w.count);
+  shelf[LEVELS].push(0);
+  hold[0] = 1;
+  for (let level = LEVELS; level >= 0; level--) {
+    for (let i = shelf[level].pop(); i !== undefined; i = shelf[level].pop()) {
+      if (done[i]) {
+        continue;
+      }
+      done[i] = 1;
+      hold[i] = Math.min(hold[i], level / LEVELS);
+      for (let k = i * 6; k < i * 6 + 6; k++) {
+        const j = w.near[k];
+        if (j >= 0 && solid[j] && !done[j]) {
+          shelf[Math.min(level, Math.floor(hold[j] * LEVELS))].push(j);
+        }
+      }
+    }
   }
 }

@@ -15,7 +15,6 @@
   },
   "dependencies": {
     "@fontsource/zen-kaku-gothic-new": "^5.3.2",
-    "@fontsource/zen-old-mincho": "^5.3.2",
     "@openmeteo/file-reader": "^0.0.21",
     "hono": "^5.0.4",
     "svelte": "^5.62.0"

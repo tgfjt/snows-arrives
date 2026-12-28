@@ -82,18 +82,17 @@
       {/if}
     {/each}
   </div>
-  <ul class="key">
-    {#each
-      [
-        ["snow", 1],
-        ["sleet", 0.55],
-      ] as const as [e, k] (e)
-    }
-      {#if e === "snow" || sleet}
-        <li><i style:--k={k}></i>{ending(e)}</li>
+  <p class="key">
+    {#if snow || sleet}
+      {t("calendar.key")}
+      <span><i></i>{t("calendar.snowKey")}</span>
+      {#if sleet}
+        <span><i class="wet"></i>{t("calendar.sleetKey")}</span>
       {/if}
-    {/each}
-  </ul>
+    {:else}
+      {t("calendar.noSnow")}
+    {/if}
+  </p>
 </div>
 
 <style>
@@ -105,12 +104,17 @@
     font-size: 15px;
     font-variant-numeric: tabular-nums;
   }
+  .week p:first-child {
+    flex-wrap: wrap;
+    gap: 0 14px;
+  }
   .week b {
     font-weight: 500;
   }
   .strip {
     position: relative;
     height: 56px;
+    border-radius: 6px;
   }
   svg {
     position: absolute;
@@ -141,25 +145,26 @@
     clip-path: polygon(0 0, 100% 0, 50% 100%);
     background: var(--panel-ink);
   }
-  .key {
-    display: flex;
-    gap: 18px;
+  .week .key {
     margin: 12px 0 0;
-    padding: 0;
-    list-style: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 14px;
     font-size: 13px;
   }
-  .key li {
-    display: flex;
+  .key span {
+    display: inline-flex;
     align-items: center;
-    gap: 7px;
+    gap: 6px;
   }
   .key i {
     position: static;
-    width: 12px;
-    height: 12px;
-    background: linear-gradient(rgb(255 255 255 / var(--k)) 0 0) #8597ae;
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--panel-ink) 25%, transparent);
+    width: 4px;
+    height: 14px;
+    background: #fff;
+  }
+  .key .wet {
+    opacity: 0.55;
   }
   .days {
     position: relative;

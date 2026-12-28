@@ -21,7 +21,7 @@ async function hold(urls) {
 /** 最初のページから部品の名前をたどり、画面・計算の部品をひととおり控える（空の代替経路の wasm は大きいので除く） */
 async function gather() {
   const cache = await caches.open(CACHE);
-  const fonts = ["sans-400", "sans-500", "mincho-400"].map((n) => `${HOME}fonts/snow-${n}.woff2`);
+  const fonts = ["sans-400", "sans-500"].map((n) => `${HOME}fonts/snow-${n}.woff2`);
   await cache.addAll([...PAGES, ...["places.json", "icon.svg", "manifest.webmanifest"].map((n) => HOME + n), ...fonts]);
   const seen = new Set();
   let todo = PAGES;
