@@ -316,6 +316,24 @@ nav a {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* 着いた結晶だけに目を向ける */
+.status {
+  transition: opacity 0.25s;
+}
+.leaving .status {
+  opacity: 0;
+}
+/* 結晶より先に、文だけを見せない */
+.waiting .card {
+  opacity: 0;
+}
+/* 保存した絵。同じ結晶が育つまで、同じ場所に置いておく */
+.proxy {
+  position: fixed;
+  translate: -50% -50%;
+  rotate: 23.7deg;
+  pointer-events: none;
+}
 .leaving .gauge {
   opacity: 0;
 }
@@ -363,7 +381,9 @@ nav a {
 }
 .card .touch {
   margin-top: 8px;
-  min-height: 1.7em;
+  /* 触れているあいだ文が一行になっても、下のボタンを動かさない */
+  min-height: 2lh;
+  white-space: pre-line;
   font-size: 16px;
   font-variant-numeric: tabular-nums;
 }
@@ -595,12 +615,12 @@ nav a {
 }
 
 /* ---- 知らせ ---- */
-/* 上の見出しと、下にあるボタンのどちらも隠さない高さに出す */
+/* 結晶にもボタンにも掛からないように、上の見出しの帯に出す */
 .stand {
   position: fixed;
   z-index: 6;
   left: 50%;
-  top: calc(max(20px, env(safe-area-inset-top)) + 68px);
+  top: max(10px, env(safe-area-inset-top));
   translate: -50% 0;
   width: max-content;
   max-width: calc(100vw - 32px);

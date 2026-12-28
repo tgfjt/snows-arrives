@@ -79,8 +79,22 @@ export function growsAt(fate: Fate, h: number): boolean {
   return s !== null && s.r > 0 && s.melt < 1 && s.air.sigma >= 0.02 && s.air.t <= 0 && s.air.wet <= 0;
 }
 
-/** いま落ちている層をひとことで */
-export function layerLine(fate: Fate, h: number): string {
+/** すきまがこれより少なければ、見た目は六角の板。これより多ければ、枝は細かく見える */
+const SOLID = 0.86;
+const LACY = 0.56;
+/** 空気から決まる形の名前を、実際に育って見えている形に合わせる。full は六角形に対する氷の詰まり具合 */
+function seen<K extends Kind | "tip">(kind: K, full: number): K | "plate" | "sector" {
+  if (kind !== "fern" && kind !== "sector" && kind !== "tip") {
+    return kind;
+  }
+  if (full > SOLID) {
+    return "plate";
+  }
+  return kind === "fern" && full > LACY ? "sector" : kind;
+}
+
+/** いま落ちている層をひとことで。full は、いま見えている結晶の詰まり具合 */
+export function layerLine(fate: Fate, h: number, full?: number): string {
   if (fate.ending === "none") {
     return t("falling.layer.noSnow");
   }
@@ -100,9 +114,10 @@ export function layerLine(fate: Fate, h: number): string {
     return t("falling.layer.melting");
   }
   // 0℃より暖かい空気では、融けはじめる前でも「伸びている」とは言わない
-  const kind = s.air.t > 0 ? "still" : shapeOf(fate, fate.steps.indexOf(s));
+  const own = s.air.t > 0 ? "still" : shapeOf(fate, fate.steps.indexOf(s));
+  const kind = full === undefined ? own : seen(own, full);
   // 角が枝に伸びて見えるまでは、六角の板。そのあとは、板とは言わない
-  const early = (s.r / Math.max(fate.size / 2, 0.03)) * cellsFor(fate.size) < 26;
+  const early = (s.r / Math.max(fate.size / 2, 0.03)) * cellsFor(fate.size) < 26 || (full ?? 0) > SOLID;
   if (kind === "plate" || ((kind === "fern" || kind === "sector") && early)) {
     return t(early ? "falling.layer.plate" : "falling.layer.wide");
   }
@@ -168,9 +183,9 @@ function shaping(fate: Fate): Span | null {
   return top ?? null;
 }
 /** 保存した結晶の一覧に添える、形のひとこと */
-export function shapeWord(fate: Fate): string {
+export function shapeWord(fate: Fate, full = 0): string {
   const top = shaping(fate);
-  return top && top.kind !== "still" && top.kind !== "dry" ? t(`box.shape.${top.kind}`) : "";
+  return top && top.kind !== "still" && top.kind !== "dry" ? t(`box.shape.${seen(top.kind, full)}`) : "";
 }
 
 export interface Story {
@@ -194,7 +209,7 @@ function dampest(levels: Sky["levels"]): number {
 }
 
 /** 落ちおわったあとに読む文 */
-export function story(fate: Fate, levels: Sky["levels"] = []): Story {
+export function story(fate: Fate, levels: Sky["levels"] = [], full = 0): Story {
   if (fate.ending === "none") {
     const most = dampest(levels);
     const body = [t("letter.why")];
@@ -212,7 +227,7 @@ export function story(fate: Fate, levels: Sky["levels"] = []): Story {
   // いちばん大きく形を変えた高さを、ひとつだけ言う
   const top = shaping(fate);
   if (top && top.kind !== "still" && top.kind !== "dry") {
-    body.push(t(`letter.shape.${top.kind}`, { temp: cold(top.mid.air.t) }));
+    body.push(t(`letter.shape.${seen(top.kind, full)}`, { temp: cold(top.mid.air.t) }));
   }
   if (fate.ending === "snow" && (fate.steps.at(-1)?.melt ?? 0) > 0.02) {
     body.push(t("letter.body.melted"));

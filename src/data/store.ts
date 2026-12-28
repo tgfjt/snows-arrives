@@ -8,6 +8,8 @@ export interface Specimen {
   /** 背景のない結晶だけの絵と、その実際の直径 mm */
   plate: string;
   size: number;
+  /** 結晶の詰まり具合。前の版で保存したものには無い */
+  full?: number;
   saved: number;
 }
 

@@ -37,7 +37,7 @@
         s,
         sky: gradient(stripOf(got.sky, fate.top)),
         when: momentIn(l, new Date().getFullYear()),
-        shape: t("box.size", { shape: shapeWord(fate), size: fate.size.toFixed(1) }),
+        shape: t("box.size", { shape: shapeWord(fate, s.full), size: fate.size.toFixed(1) }),
         kept: t("box.saved", { date: keptAt(s.saved) }),
       },
     ];
@@ -240,11 +240,11 @@
       gap: 10px;
       grid-template-columns: 1fr 1fr;
     }
-    /* いちばん新しい結晶は、画面の幅いっぱいに見せる */
-    li:first-child {
+    /* 数が奇数のときは、いちばん新しい結晶を画面の幅いっぱいに見せて、余りを出さない */
+    li:first-child:nth-last-child(odd) {
       grid-column: 1 / -1;
     }
-    li:first-child img {
+    li:first-child:nth-last-child(odd) img {
       margin: -4% 0;
     }
     .few {

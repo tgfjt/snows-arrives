@@ -25,6 +25,37 @@ export function unfold(c: Crystal): Float32Array<ArrayBuffer> {
   return out;
 }
 
+/** 詰まり具合を測る、時刻の刻みの数 */
+const BINS = 96;
+/**
+ * 落ちた割合ごとの、六角形に対する氷の詰まり具合。1 = すきまのない六角の板。枝が出るほど小さくなる。
+ * 見えている形と、画面に出す文を揃えるために使う。
+ */
+export function fullness(grid: Float32Array): Array<number> {
+  const count = Array.from({ length: BINS + 1 }, () => 0);
+  const far = Array.from({ length: BINS + 1 }, () => 0);
+  for (let r = -HALF; r <= HALF; r++) {
+    for (let q = -HALF; q <= HALF; q++) {
+      const at = grid[((r + HALF) * GRID + q + HALF) * 4];
+      if (at <= 1) {
+        const b = Math.ceil(Math.max(0, at) * BINS);
+        count[b]++;
+        far[b] = Math.max(far[b], Math.abs(q), Math.abs(r), Math.abs(q + r));
+      }
+    }
+  }
+  let n = 0;
+  let m = 0;
+  return count.map((c, b) => {
+    n += c;
+    m = Math.max(m, far[b]);
+    return n / (3 * m * (m + 1) + 1);
+  });
+}
+/** 落ちた割合 u のときの詰まり具合 */
+export const fullAt = (full: Array<number>, u: number): number =>
+  full[Math.min(full.length - 1, Math.max(0, Math.floor(u * (full.length - 1))))] ?? 1;
+
 /** 平面の点（セル単位）が凍った時刻。氷でなければ null */
 export function frozenAt(grid: Float32Array, x: number, y: number): number | null {
   const r = y / ROW;

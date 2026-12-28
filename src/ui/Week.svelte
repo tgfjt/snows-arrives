@@ -53,12 +53,19 @@
       return f && keep(f) ? `M${k - 0.02} ${base}V${(base * (1 - tall(f))).toFixed(1)}H${k + 1.02}V${base}z` : "";
     }).join("");
   const isSnow = (f: Fate) => f.ending === "snow";
-  const isLost = (f: Fate) => (f.ending === "gone" || f.ending === "rain") && f.size > 0.45;
+  const isLost = (f: Fate) => f.ending === "gone" || f.ending === "rain";
   const isSleet = (f: Fate) => f.ending === "sleet";
   const tall = (f: Fate) => 0.14 + Math.min(1, f.size / 3.6) * 0.72;
   const sleet = $derived(fates.some((f) => f !== null && isSleet(f)));
   const snow = $derived(fates.some((f) => f !== null && isSnow(f)));
   const lost = $derived(fates.some((f) => f !== null && isLost(f)));
+  /** データの無い時間帯。帯の左と右の端に、選べない所として示す */
+  const missing = $derived(
+    [
+      { from: 0, to: day.from - zero },
+      { from: day.from + day.count - zero, to: 24 },
+    ].filter((m) => m.to > m.from && day.count > 0),
+  );
   const inside = (i: number) => Math.min(fates.length - 1, Math.max(0, i));
   /** 日を替えても、時刻は変えない */
   function toDay(d: Day) {
@@ -128,6 +135,9 @@
       <path d={heap(zero, zero + 24, 56, isSleet)} class="wet" />
       <path d={heap(zero, zero + 24, 56, isLost)} opacity="0.4" />
     </svg>
+    {#each missing as m (m.from)}
+      <i class="missing" style:left="{(m.from / 24) * 100}%" style:width="{((m.to - m.from) / 24) * 100}%"></i>
+    {/each}
     <i class="here" style:left="{((index - zero + 0.5) / 24) * 100}%"></i>
     <input
       type="range"
@@ -174,6 +184,7 @@
   }
   .hour p {
     margin: 0;
+    white-space: nowrap;
     display: grid;
     text-align: center;
     font-size: 16px;
@@ -219,6 +230,13 @@
   i {
     position: absolute;
     pointer-events: none;
+  }
+  /* 地色で抜いて、帯がそこには無いことを見せる */
+  .missing {
+    top: 0;
+    bottom: 0;
+    background: var(--panel);
+    border-bottom: 1px dashed color-mix(in srgb, var(--panel-ink) 40%, transparent);
   }
   .here {
     top: -7px;
@@ -347,6 +365,32 @@
   .strip:has(input:focus-visible) {
     outline: 2px solid var(--panel-ink);
     outline-offset: 9px;
+  }
+  /* 小さなスマートフォンでも、色の説明までを一度に見せる */
+  @media (max-width: 767px) and (max-height: 700px) {
+    .days {
+      margin: 0;
+    }
+    .days button {
+      padding: 2px 3px;
+      grid-template-rows: auto auto 20px;
+      line-height: 1.2;
+    }
+    .hour {
+      margin-bottom: 4px;
+    }
+    .strip,
+    .strip svg {
+      height: 44px;
+    }
+    .ticks {
+      margin-top: 16px;
+    }
+    .key {
+      margin-top: 2px;
+      font-size: 14px;
+      line-height: 1.55;
+    }
   }
   @media (max-width: 359px) {
     .ticks {
