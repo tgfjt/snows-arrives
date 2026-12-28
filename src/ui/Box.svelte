@@ -194,7 +194,6 @@
   }
   li small {
     font-size: 14px;
-    opacity: 0.85;
   }
   li b {
     font-size: 17px;

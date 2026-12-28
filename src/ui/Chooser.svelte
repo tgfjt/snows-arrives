@@ -203,6 +203,7 @@
               <button onclick={() => onplace(p)}>
                 <b>{p.name}</b>
                 {#if p.note}<span>{p.note}</span>{/if}
+                {@render go()}
               </button>
             </li>
           {/each}
@@ -225,6 +226,7 @@
           <li>
             <button aria-current={p.name === place?.name} onclick={() => onplace(p)}>
               <b>{p.name}</b><span>{p.note}</span>
+              {@render go()}
             </button>
           </li>
         {/each}
@@ -243,6 +245,10 @@
     {/if}
   </div>
 </dialog>
+
+{#snippet go()}
+  <svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6" /></svg>
+{/snippet}
 
 <style>
   dialog {
@@ -332,6 +338,7 @@
   }
   /* 選び終えたことを決めるボタン */
   .done {
+    white-space: nowrap;
     width: auto;
     margin: 0 0 0 6px;
     padding: 0 18px;
@@ -413,7 +420,9 @@
   }
   li button {
     display: grid;
-    gap: 1px;
+    grid-template-columns: 1fr auto;
+    column-gap: 12px;
+    align-items: center;
     width: calc(100% + 24px);
     margin: 0 -12px;
     min-height: 56px;
@@ -427,6 +436,19 @@
   .shut:hover {
     background: color-mix(in srgb, var(--panel-ink) 7%, transparent);
   }
+  li span {
+    grid-column: 1;
+  }
+  li .go {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    width: 18px;
+    height: 18px;
+    opacity: 0.8;
+  }
+  li button:not(:has(span)) .go {
+    grid-row: 1;
+  }
   li b {
     font-weight: 500;
     font-size: 17px;
@@ -439,9 +461,14 @@
     h2 {
       font-size: 16px;
     }
+    .done {
+      padding: 0 12px;
+      margin-left: 0;
+    }
     #sky-date {
-      padding: 0 8px;
-      font-size: 16px;
+      padding: 0 6px;
+      font-size: 15px;
+      letter-spacing: -0.03em;
     }
   }
   /* 狭い画面では、下から出る面にして、上に空を残す */

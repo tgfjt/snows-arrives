@@ -30,7 +30,7 @@
   import { Descent, pixelsPerMetre, restSpeed } from "./descent.ts";
   import { locale, soft, t } from "../text/index.ts";
   import { sunAltitude } from "../core/sun.ts";
-  import { dateWord, fullMomentWord, inSentence, local, momentIn, momentWord, offsetOf } from "./time.ts";
+  import { fullMomentWord, inSentence, local, momentIn, momentWord, offsetOf } from "./time.ts";
   import { CARD, postcard } from "./postcard.ts";
 
   type Phase = "asking" | "ready" | "failed";
@@ -281,8 +281,11 @@
   /** 消えも雨粒にもならずに地上に着くか */
   const whole = $derived(fate?.ending === "snow" || fate?.ending === "sleet");
   const readable = $derived(fate !== null && fate.ending !== "none" && grown && (whole || peak || landed < 0.3));
-  /** 着いたあとに触れて読む高さの説明。触れていなければ、読みかた */
+  /** 着いたあとに触れて読む高さの説明。触れていなければ、読みかた。押した結果があれば、それを先に言う */
   const readWords = $derived.by(() => {
+    if (reading === null && (copied || undoable)) {
+      return t(undoable ? "notice.removed" : "notice.copied");
+    }
     if (readHeight === null || !fate || !air) {
       return peak || whole ? t("letter.hint") : "";
     }
@@ -313,6 +316,8 @@
   let fullCells = 3;
   let landedCells = 3;
   let rest = { x: 0, y: 0, r: 1 };
+  /** 着いて、雪に沈んで静まったか。文と操作は、それから出す */
+  let calmed = $state(false);
   /** 着いた時刻。跳ねと粉雪はここから数える */
   /** 融けかけて着く結晶の、融けた度合い。枝の形は残り、角だけが取れる */
   const WET = 0.2;
@@ -503,7 +508,7 @@
   /** 雪に着いた結晶が、少しだけ沈んで落ち着く動き px */
   function bounce(land: number): number {
     const s = (performance.now() - landAt) / 1000;
-    return snowy && !still && land > 0.9 && s < 2 ? 17 * Math.exp(-3.4 * s) * Math.sin(8 * s) : 0;
+    return snowy && !still && land > 0.9 && s < 2 ? 24 * Math.exp(-2.9 * s) * Math.sin(7 * s) : 0;
   }
   const NOWHERE: [number, number, number, number] = [-9e3, -9e3, -9e3, -9e3];
   /** いま字のある場所。手紙と、左下の計器 */
@@ -599,6 +604,7 @@
       landAt = now;
     }
     landed = v.land;
+    calmed = landed > 0.5 && (calmed || (landed >= 0.97 && (still || empty || !snowy || now - landAt > 650)));
     const there = fate?.goneAt === null || fate === null || altitude > fate.goneAt + 12;
     if (wasThere && !there && fall.v >= 0) {
       vanished = now;
@@ -1102,6 +1108,7 @@
     asked = exact;
     const ask = ++asking;
     sought = false;
+    goal = null;
     parcel = null;
     place = p;
     date = day;
@@ -1297,12 +1304,16 @@
     skipped = false;
     start();
   }
-  /** 雪と縁の深い場所のうち、いま結晶が地上まで届いている所を探して、その空へ行く */
+  /** 雪と縁の深い場所のうち、いま結晶が地上まで届いている所。行き先として、名前をボタンに出す */
+  let goal = $state.raw<Place | null>(null);
   async function seek() {
     const was = asking;
     seeking = true;
     try {
       for (const p of SNOWLANDS) {
+        if (p.name === place?.name) {
+          continue;
+        }
         // 一か所の失敗で、探すのをやめない
         const got = await askSky(p, null).catch(() => null);
         if (was !== asking) {
@@ -1311,15 +1322,27 @@
         const levels = got?.week.hours[Math.floor(Date.now() / 3600e3) - got.week.start];
         const f = levels ? fateOf({ levels, ground: p.ground ?? got?.week.ground ?? 0 }) : null;
         if (f?.ending === "snow" && f.size > 0.3) {
-          guessed = false;
-          await openSky(p, "");
+          goal = p;
           return;
         }
       }
       sought = true;
-      say(t("notice.noSnowAnywhere"));
     } finally {
       seeking = false;
+    }
+  }
+  // この場所の予報に雪がなければ、勧める行き先を先に探しておく
+  $effect(() => {
+    if (phase === "ready" && fate && !parcel && nextSnow < 0 && landed > 0.5 && !goal && !sought && !seeking) {
+      void seek();
+    }
+  });
+  function visit() {
+    if (goal) {
+      guessed = false;
+      void openSky(goal, "");
+    } else {
+      openChooser("time");
     }
   }
   function another() {
@@ -1495,6 +1518,19 @@
     move.addEventListener("finish", () => plate.remove());
     move.addEventListener("cancel", () => plate.remove());
   }
+  /** いま消したばかりで、まだ元に戻せる結晶 */
+  let removed = $state.raw<Specimen | null>(null);
+  let removedTimer: ReturnType<typeof setTimeout> | undefined;
+  const undoable = $derived(removed !== null && removed.code === code);
+  async function putBack(s: Specimen) {
+    removed = null;
+    try {
+      await specimens.put(s);
+      box = [...box, s].toSorted((a, b) => b.saved - a.saved);
+    } catch {
+      say(t("notice.saveFailed"));
+    }
+  }
   async function letOut(s: Specimen) {
     try {
       await specimens.remove(s.id);
@@ -1503,12 +1539,12 @@
       return;
     }
     box = box.filter((x) => x.id !== s.id);
-    say(t("notice.removed"), () => {
-      void specimens.put(s).then(() => {
-        box = [...box, s].toSorted((a, b) => b.saved - a.saved);
-        toast = null;
-      });
-    });
+    // 消したことと取り消しは、押したボタンのある所で伝える
+    removed = s;
+    clearTimeout(removedTimer);
+    removedTimer = setTimeout(() => (removed = null), 8000);
+    clearTimeout(speakTimer);
+    spoken = t("notice.removed");
   }
   /** 共有する絵。いま見ている空と雪に、結晶を置きなおして描く */
   async function cardOf(): Promise<File | null> {
@@ -1847,7 +1883,7 @@
   class={{
     sky: true,
     leaving: landed > 0.25,
-    arrived: landed > 0.88,
+    arrived: calmed,
     landed: landed > 0.55,
     choosing: choosing && sheet > 0,
     waiting: landed > 0.5 && !grown && !proxy,
@@ -2042,7 +2078,7 @@
         {#if said}
           <h2>{soft(said.title)}</h2>
           {#if skipped && !parcel && at && index > nowIndex && fates[nowIndex]?.ending === "none"}
-            <p>{soft(t("letter.skipped", { place: placeName, date: dateWord(at) }))}</p>
+            <p>{soft(t("letter.skipped", { place: placeName }))}</p>
           {/if}
           {#each said.body as line (line)}<p>{soft(line)}</p>{/each}
           {#if empty && !parcel && nextSnow < 0}<p>{soft(t("letter.noNext"))}</p>{/if}
@@ -2055,12 +2091,12 @@
               class={["capsule", { main: !kept }]}
               aria-pressed={kept}
               disabled={!grown || (lost() && landed > 0.5 && !peak)}
-              onclick={() => void keepIt()}
+              onclick={() => void (undoable && removed ? putBack(removed) : keepIt())}
             >
               {#if kept && origin !== "box"}
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12.5 4 4 8-9" /></svg>
               {/if}
-              {t(!kept ? "tools.keep" : origin === "box" ? "tools.remove" : "tools.kept")}
+              {t(undoable ? "notice.undo" : !kept ? "tools.keep" : origin === "box" ? "tools.remove" : "tools.kept")}
             </button>
             <button class="capsule" onclick={() => void send()}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -2085,11 +2121,11 @@
             {#if empty || nextSnow < 0}
               <button
                 class={{ capsule: empty && nextSnow < 0, main: empty && nextSnow < 0 }}
-                disabled={seeking}
-                onclick={() => (sought ? openChooser("time") : void seek())}
+                disabled={!goal && !sought}
+                onclick={visit}
               >
-                <b>{soft(t(seeking ? "letter.seeking" : sought ? "letter.choose" : "letter.seek"))}</b>{@render go()}
-                {#if !sought && !empty}<span>{t("letter.seekNote")}</span>{/if}
+                <b>{soft(t(goal ? "letter.seek" : sought ? "letter.choose" : "letter.seeking"))}</b>{@render go()}
+                {#if goal}<span>{t("letter.seekNote", { place: goal.name })}</span>{/if}
               </button>
             {/if}
           {/if}

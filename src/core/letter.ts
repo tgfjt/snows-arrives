@@ -139,7 +139,7 @@ export function layerLine(fate: Fate, h: number, full?: number): string {
   if (kind === "plate" || ((kind === "fern" || kind === "sector") && early)) {
     return t(early ? "falling.layer.plate" : "falling.layer.wide");
   }
-  return t(`falling.layer.${kind}`);
+  return t(`falling.layer.${kind}`, { temp: cold(s.air.t) });
 }
 
 interface Span {
@@ -233,7 +233,7 @@ export function story(fate: Fate, levels: Sky["levels"] = [], full = 0): Story {
     const dry = most > 0 && most < 90;
     return {
       title: t("letter.title.none"),
-      body: [dry ? t("letter.dry", { humidity: Math.round(most) }) : t("letter.why")],
+      body: [dry ? t("letter.dry") : t("letter.why")],
     };
   }
   const end = (fate.ending === "rain" ? fate.rainAt : fate.goneAt) ?? fate.steps.at(-1)?.h ?? 0;

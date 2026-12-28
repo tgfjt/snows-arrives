@@ -111,10 +111,12 @@ vec3 land(vec2 px,vec3 col){
     vec3 c=mix(low,vec3(dot(low,Y))*mix(vec3(.66,.96,1.45),vec3(.96,.92,1.2),uDawn),.85)*(mix(.78,1.5,uDay*step(8e4,uGround))-.24*k)+uShade*vec3(.5,.9,1.3)*(.006+.012*k);
     /* 雪が届く土地では、遠くの野にも雪がある */
     float roll=ns(vec2(px.x/60.+k*5.,(px.y-top)/16.));c=mix(c,mix(vec3(.7,.95,1.32),vec3(1.,.95,1.1),uDawn)*mix(mix(uShade,uLit,.04+(.26+.2*roll)*exp(-max(px.y-top,0.)/90.)+.3*exp(-max(px.y-top,0.)/22.)),uShade*vec3(.62,.8,1.05),.5-.22*k),step(uGround,8e4));
-    c*=1.-.3*smoothstep(0.,uView.y*.2,px.y-top);
+    c*=1.-.3*smoothstep(0.,uView.y*.2,px.y-top)*step(uGround,8e4);
     /* 斜面のうねり。月や日に向く側が明るく、裏は沈む */
     vec2 dq=vec2(px.x/(210.-40.*k)+k*7.,(px.y-top)/(44.-8.*k)+px.x/420.);float dune=ns(dq)*.65+ns(dq*2.4+4.)*.35;float dlit=dune-(ns(dq+vec2(-.22,-.2))*.65+ns(dq*2.4+4.+vec2(-.5,-.45))*.35);
-    c*=1.+clamp(dlit*.95,-.3,.4)+.1*(ns(px*.4)-.5);
+    /* 雪のない土地では、山なみのふもとに靄がたまり、奥ほどかすむ */
+    float bare=step(8e4,uGround);c=mix(c,mix(low,uGlow*mix(.02,.3,uDay)+low*.7,.5)*(1.05-.16*k),bare*(.25+.6*smoothstep(0.,uView.y*(.1+.03*k),px.y-top)*(1.-.28*k)));
+    c*=1.+(1.-bare)*clamp(dlit*.95,-.3,.4)+(1.-bare)*.1*(ns(px*.4)-.5);
     /* 日のそばの稜線は、光を受けて縁が明るむ */
     c+=uGlow*uSun.z*.3*exp(-length((px-uSun.xy)/uView.y)*7.)*exp(-max(px.y-top,0.)/(8.+9.*(2.-k)))*a;
     col=mix(col,c,a);
@@ -232,7 +234,7 @@ void main(){
     bed.rgb*=mix(vec3(1.),vec3(.5,.6,.76),.85*min(sh,1.)*close);
     col=mix(col,bed.rgb,bed.a);
   }
-  vec3 sky=uPlate>.5?strip(.5).rgb:col;
+  vec3 sky=uPlate>.5?strip(.72).rgb:col;
   float alpha=0.;float shown=uAlive*(1.-smoothstep(.3,.85,uMelt));
   if(uMelt>.001&&far<uHalf*1.2){float cl=max(log2(uCell*uSize/(2.*uHalf)),0.);vec4 w=water(d,cl+1.,col);col=mix(col,w.rgb,w.a*uAlive*smoothstep(0.,.12,uMelt));}
   if(shown>.001&&far<uHalf*1.5){
@@ -258,7 +260,7 @@ void main(){
       float s=dot(roof,L);float e=dot(lip,L);float em=min(length(lip)*1.6,1.);
       /* 縁のそばだけが斜めに削れた、うすい板。奥まった所は平らで、うしろの空がそのまま透ける */
       float flatly=smoothstep(mix(1.2,3.5,smoothstep(3.,9.,uCells*.05)),mix(5.5,11.,smoothstep(3.,9.,uCells*.05)),depth);float broad=mix(1.,.03,flatly);
-      vec3 back=uPlate>.5?strip(.5-roof.y*.3).rgb:mix(sky,strip(at(px)-roof.y*.5).rgb,.55*steep*(1.-.8*flatly));
+      vec3 back=uPlate>.5?strip(.72-roof.y*.3).rgb:mix(sky,strip(at(px)-roof.y*.5).rgb,.55*steep*(1.-.8*flatly));
       /* 光を通す面: うしろの空より明るく、光に向く面はさらに明るい。陰の側も、空と雪からの返しの光で沈まない */
       vec3 ice=back*mix(1.12,1.26,thick)+lamp*mix(.035,.06,uDay);
       /* 厚い所は、光に向く面が奥へ向かってゆるやかに明るむだけ */
@@ -280,10 +282,10 @@ void main(){
       float along=far*sin(1.0472-th)/.866/uHalf,away=far*sin(th)/.866/uHalf;
       float vk=along*8.5+.35*ns(vec2(along*9.,sec*3.));float vw=max(8.5*1.3/uHalf,1e-4);float vd=(fract(vk)-.5)/vw;
       float vein=(smoothstep(1.7,.2,abs(vd-.9))-.75*smoothstep(1.7,.2,abs(vd+.9)))*smoothstep(.02,.05,away)*smoothstep(.62*along+.02,.2*along,away)*smoothstep(.1,.2,along);
-      ice+=lamp*mix(.05,.068,uDay)*plain*vein;
+      ice+=lamp*mix(.05,.068,uDay)*plain*vein*(.25+1.1*ns(d/uHalf*7.+uSteps));
       float edge=dot(d,fn)/uHalf;float hexes=0.;for(int i=0;i<3;i++){float h0=(.17+.155*float(i)+.03*h1(vec2(uSteps,float(i))));float e0=(edge-h0)*uHalf;
         hexes+=(smoothstep(2.2,.2,abs(e0-1.))*(.35+.65*max(s6,0.))-.8*smoothstep(2.2,.2,abs(e0+1.2)))*(1.-.2*float(i));}
-      ice+=lamp*mix(.07,.095,uDay)*plain*hexes;
+      ice+=lamp*mix(.06,.08,uDay)*plain*hexes*(.35+.9*ns(d/uHalf*4.+3.));
       /* 着いた場面でも、結晶が空より明るく立つ */
       ice+=lamp*mix(.02,.05,uDay)*flatly*uAlive;
       ice+=lamp*mix(.02,.025,uDay)*plain*(s6+.35)*smoothstep(.55,1.,tier)*smoothstep(.3,.08,dw);
