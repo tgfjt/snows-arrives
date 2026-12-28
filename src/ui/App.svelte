@@ -133,6 +133,8 @@
   let block = $state<HTMLDivElement>();
   let letter = $state<HTMLElement>();
   let noGl = $state(false);
+  /** 最初の一枚を描き終えたか。それまで画面は黒いので見せない */
+  let painted = $state(false);
   let W = $state(393);
   let H = $state(659);
   let altitude = $state(0);
@@ -191,14 +193,23 @@
   /** 落ちているあいだ出しておく文。境目でちらつかないように、少し続いてから替える */
   let told = $state("");
   let tellTimer: ReturnType<typeof setTimeout> | undefined;
+  let toldAt = 0;
   $effect(() => {
     const text = phase === "ready" && grown && !empty ? layer : "";
     clearTimeout(tellTimer);
     if (!text || !untrack(() => told)) {
       told = text;
+      toldAt = performance.now();
       return;
     }
-    tellTimer = setTimeout(() => (told = text), 450);
+    // 早送りで文が次々に変わるときも、前の文を残さない
+    tellTimer = setTimeout(
+      () => {
+        told = text;
+        toldAt = performance.now();
+      },
+      Math.max(0, Math.min(450, toldAt + 450 - performance.now())),
+    );
   });
   /** 雪のある所まで、あと何 m か。途中で消える空では言わない */
   const signed = (n: number, places: number): string =>
@@ -212,6 +223,8 @@
   let busy = false;
   let askId = 0;
   let grid: Float32Array | null = null;
+  /** 育ち終えた結果。保存するときに添える */
+  let life: Float32Array<ArrayBuffer> | undefined;
   let maxCells: Array<number> = [];
   let fullCells = 3;
   let landedCells = 3;
@@ -442,6 +455,8 @@
     const dt = Math.min(0.05, Math.max(0.001, raw / 1000));
     last = now;
     advance(now, Math.min(0.5, raw / 1000), idle);
+    // 前のコマで描いた一枚が、もう画面に出ている
+    painted ||= shot !== null;
 
     const before = fallPx ? (fall.pos / fallPx) * reach : 0;
     const quiet = still || paused || phase !== "ready";
@@ -614,7 +629,12 @@
       wake();
       return;
     }
-    askTimer = setTimeout(() => {
+    askTimer = setTimeout(async () => {
+      // 保存した結晶なら、保存したときの結果を使い、待たせない
+      const old = parcel ? (await specimens.all().catch(() => [])).find((x) => x.code === planted) : undefined;
+      if (id !== askId) {
+        return;
+      }
       if (busy) {
         worker?.terminate();
         worker = null;
@@ -629,7 +649,12 @@
         stage?.setCrystal(data.grid);
         if (data.done) {
           busy = false;
+          ({ life } = data);
           grown = true;
+          if (landed > 0.5) {
+            // 文だけが先に出ないように、着いた結晶はすぐに見せる
+            alive = 1;
+          }
           landedCells = Math.max(3, extent(data.grid, 1));
           full = fullness(data.grid);
           rings = ringsOf(data.grid, full.at(-1) ?? 1);
@@ -644,6 +669,7 @@
         id,
         sky: { levels: s.levels.map((l) => ({ ...l })), ground: s.ground },
         seed: n,
+        life: old?.life,
       } satisfies Ask);
     }, 60);
     wake();
@@ -1002,6 +1028,7 @@
         plate: plateOf(560).toDataURL("image/webp", 0.9),
         size: fate.size,
         full: full.at(-1),
+        life,
         saved: Date.now(),
       };
       await specimens.put(item);
@@ -1307,7 +1334,7 @@
 />
 
 <main class={{ sky: true, landed: landed > 0.5, bright: darkInk }} style:--veil={backdrop(look)}>
-  <canvas bind:this={canvas} class={["view", { fading }]} aria-hidden="true"></canvas>
+  <canvas bind:this={canvas} class={["view", { fading, blank: !painted }]} aria-hidden="true"></canvas>
   {#if noGl}
     <canvas class="flat" bind:this={flat} width="600" height="600" aria-hidden="true"></canvas>
   {/if}
@@ -1323,7 +1350,10 @@
         <span>{placeName || t("app.title")}</span>{@render down()}
       </button>
     </h1>
-    {#if moment}
+    {#if moment && parcel}
+      <!-- 保存した結晶や共有された結晶は、その日時のもの。ほかの日時は選べない -->
+      <p class="time">{moment}</p>
+    {:else if moment}
       <button
         class="time"
         onclick={() => openChooser("time")}
@@ -1401,6 +1431,13 @@
       </div>
     </div>
   {/if}
+  {#if phase === "ready" && landed > 0.5 && !empty && (!grown || !painted)}
+    <!-- 保存した結晶は、形を計算し終えてから結末の文を出す -->
+    <div class="low" role="status">
+      <i class="bar wait"></i>
+      <p class="say">{t("loading.crystal")}</p>
+    </div>
+  {/if}
   <p class="sr" aria-live="polite">{spoken}</p>
 
   <!-- 落ちる道のり。ふつうのスクロールが、そのまま高度になる -->
@@ -1411,7 +1448,7 @@
       aria-label={t("letter.label")}
       bind:this={letter}
       style:opacity={smooth(0.72, 0.98, landed)}
-      style:visibility={landed > 0.7 ? "visible" : "hidden"}
+      style:visibility={landed > 0.7 && painted && (grown || empty) ? "visible" : "hidden"}
     >
       <div class="block" bind:this={block}>
         <h2>

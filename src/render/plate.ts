@@ -7,7 +7,7 @@ const HALF = 250;
 const ROW = 0.8660254;
 
 /** くさびを 501×501 の正方形に開く。シェーダーがそのまま引ける形。 */
-export function unfold(c: Crystal): Float32Array<ArrayBuffer> {
+export function unfold(c: Pick<Crystal, "life" | "radius">): Float32Array<ArrayBuffer> {
   const w = wedge();
   const depth = depths(w, c.life);
   const R = c.radius;

@@ -652,9 +652,8 @@ const walks = {
     await from.getByRole("button", { name: ja.tools.copied }).waitFor();
     const url = await from.evaluate(() => navigator.clipboard.readText());
     const p = await t.open({ url });
-    await p.locator(".time").click();
-    await p.waitForTimeout(400);
-    eq(await steps.text(p, "dialog .note"), ja.dates.received, "日時を選べないことを伝えていない");
+    await p.locator("p.time").waitFor();
+    eq(await p.locator("button.time").count(), 0, "選べない日時がボタンになっている");
     await t.shot(p, "received-days");
   },
   async 待つあいだの題(t) {

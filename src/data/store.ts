@@ -10,6 +10,8 @@ export interface Specimen {
   size: number;
   /** 結晶の詰まり具合。前の版で保存したものには無い */
   full?: number;
+  /** 育てた結果。開くときに計算し直さずにすむ。前の版で保存したものには無い */
+  life?: Float32Array<ArrayBuffer>;
   saved: number;
 }
 

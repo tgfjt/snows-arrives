@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../text/index.ts";
+  import { soft, t } from "../text/index.ts";
 
   // 開いている dialog の外は操作できなくなるので、呼ぶ側はいま前面にある場所へこれを置く
   export interface Note {
@@ -25,7 +25,7 @@
         </label>
         <button class="capsule" onclick={onclose}>{t("notice.close")}</button>
       {:else}
-        <span>{note.text}</span>
+        <span>{soft(note.text)}</span>
         {#if note.undo}<button onclick={note.undo}>{t("notice.undo")}</button>{/if}
       {/if}
     </div>

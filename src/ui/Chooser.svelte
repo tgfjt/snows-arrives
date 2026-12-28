@@ -165,13 +165,11 @@
     {#if trouble}<p class="note" role="alert">{soft(trouble)}</p>{/if}
 
     {#if aim === "time"}
-      {#if !place}
-        <p class="note">{soft(t("dates.received"))}</p>
-      {:else if snowing}
+      {#if place && snowing}
         {#key days}
           <Days {days} {fates} {hours} {ground} {index} {localAt} onpick={onhour} />
         {/key}
-      {:else if days.length > 0}
+      {:else if place && days.length > 0}
         <p class="note">{soft(t("dates.empty", { place: place.name, month: last.month, day: last.day }))}</p>
         {#if goal}
           <button class="main" onclick={onvisit}>{t("letter.seek", { place: goal })}</button>
