@@ -1,9 +1,7 @@
 /** 計算した結果を、人が読む文に直す。すべて計算した値からだけ書く。 */
 import type { Fate, Step } from "./fate.ts";
-import { DZ, FALL } from "./fate.ts";
+import { DZ } from "./fate.ts";
 import { branching, cellsFor } from "./grow.ts";
-import { airAt } from "./sky.ts";
-import type { Sky } from "./sky.ts";
 import { locale, t } from "../text/index.ts";
 
 /** 高さは、1,000m より上では 50m、下では 10m の単位で言う */
@@ -104,7 +102,7 @@ function seen<K extends Kind | "tip">(kind: K, full: number): K | "plate" | "wid
 /** いま落ちている層をひとことで。full は、いま見えている結晶の詰まり具合 */
 export function layerLine(fate: Fate, h: number, full?: number, last = full): string {
   if (fate.ending === "none") {
-    return t("falling.layer.noSnow");
+    return "";
   }
   const s = stepAt(fate, h);
   if (!s) {
@@ -179,20 +177,6 @@ function spans(fate: Fate): Array<Span> {
   return out;
 }
 
-/** 所要時間の言いかた。10 分の単位で言う */
-export function duration(seconds: number): string {
-  const min = Math.round(seconds / 600) * 10;
-  if (seconds < 600) {
-    return t("measure.underTenMinutes");
-  }
-  const hours = Math.floor(min / 60);
-  const minutes = min % 60;
-  if (min < 60) {
-    return t("measure.minutes", { minutes });
-  }
-  return minutes === 0 ? t("measure.hours", { hours }) : t("measure.hoursAndMinutes", { hours, minutes });
-}
-
 /** 結晶の形をいちばん大きく決めた層。枝の目立つ結晶は、角板の層のほうが厚くても枝で言う */
 function shaping(fate: Fate): Span | null {
   const all = spans(fate).filter((s) => s.weight > 0.12 && s.kind !== "still" && s.kind !== "dry");
@@ -209,48 +193,26 @@ export function shapeWord(fate: Fate, full = 0): string {
 export interface Story {
   /** どうなったか */
   title: string;
-  /** どこで生まれ、どんな空気で形が決まったか */
+  /** どんな空気で形が決まったか。共有する絵に添える */
   body: Array<string>;
 }
 
-const plain = (h: number): string => round(h).toLocaleString(locale);
 const cold = (c: number): string => (Math.round(c) || 0).toFixed(0).replace("-", t("number.minus"));
 
-/** 0℃より冷たい空気の中で、いちばん高い湿度 % */
-function dampest(levels: Sky["levels"]): number {
-  let most = 0;
-  for (let h = 0; levels.length > 0 && h <= 12_000; h += 200) {
-    const a = airAt(levels, h);
-    most = a.t < 0 ? Math.max(most, a.rh) : most;
-  }
-  return most;
-}
-
-/** 落ちおわったあとに読む文 */
-export function story(fate: Fate, levels: Sky["levels"] = [], full = 0): Story {
+/** 落ちおわったあとに読む文。雪のない空には無い */
+export function story(fate: Fate, full = 0): Story {
   if (fate.ending === "none") {
-    const most = dampest(levels);
-    const dry = most > 0 && most < 90;
-    return {
-      title: t("letter.title.none"),
-      body: [dry ? t("letter.dry") : t("letter.why")],
-    };
+    return { title: "", body: [] };
   }
-  const end = (fate.ending === "rain" ? fate.rainAt : fate.goneAt) ?? fate.steps.at(-1)?.h ?? 0;
-  const values = { height: plain(end), birth: plain(fate.birth), duration: duration((fate.birth - end) / FALL) };
-  const body = [t(`letter.body.${fate.ending}`, values)];
+  const end = (fate.ending === "rain" ? fate.rainAt : fate.goneAt) ?? 0;
+  const values = { height: round(end).toLocaleString(locale) };
   if (fate.ending === "gone" || fate.ending === "rain") {
-    return { title: t(`letter.title.${fate.ending}`), body };
+    return { title: t(`letter.title.${fate.ending}`, values), body: [] };
   }
-  // いちばん大きく形を変えた高さを、ひとつだけ言う
   const top = shaping(fate);
-  if (top && top.kind !== "still" && top.kind !== "dry") {
-    body.push(t(`letter.shape.${seen(top.kind, full)}`, { temp: cold(top.mid.air.t) }));
-  }
-  if (fate.ending === "snow" && (fate.steps.at(-1)?.melt ?? 0) > 0.02) {
-    body.push(t("letter.body.melted"));
-  }
-  return { title: t(`letter.title.${fate.ending}`), body };
+  const shape =
+    top && top.kind !== "still" && top.kind !== "dry"
+      ? [t(`letter.shape.${seen(top.kind, full)}`, { temp: cold(top.mid.air.t) })]
+      : [];
+  return { title: t(`letter.title.${fate.ending}`), body: shape };
 }
-
-export const ending = (e: Fate["ending"]): string => t(`ending.${e}`);

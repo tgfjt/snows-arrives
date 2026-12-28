@@ -56,26 +56,19 @@ export function fullness(grid: Float32Array): Array<number> {
 export const fullAt = (full: Array<number>, u: number): number =>
   full[Math.min(full.length - 1, Math.max(0, Math.floor(u * (full.length - 1))))] ?? 1;
 
-/** 平面の点（セル単位）が凍った時刻。氷でなければ null */
-export function frozenAt(grid: Float32Array, x: number, y: number): number | null {
-  const r = y / ROW;
-  const q = x - r / 2;
-  let a = Math.round(q);
-  let b = Math.round(r);
-  const c = Math.round(-q - r);
-  const da = Math.abs(a - q);
-  const db = Math.abs(b - r);
-  const dc = Math.abs(c + q + r);
-  if (da > db && da > dc) {
-    a = -b - c;
-  } else if (db > dc) {
-    b = -a - c;
-  }
-  if (Math.abs(a) > HALF || Math.abs(b) > HALF) {
-    return null;
-  }
-  const t = grid[((b + HALF) * GRID + a + HALF) * 4];
-  return t <= 1 ? t : null;
+/**
+ * 中央に重なった板の段差に使う、二つの時刻。枝の向きに沿って、半径の決まった割合の所が凍った時刻を取る。
+ * 幅の広い結晶では大きな板に、枝の細い結晶では、枝の出る前の小さな板になる。
+ */
+export function ringsOf(grid: Float32Array, full: number): [number, number] {
+  const far = extent(grid, null);
+  const at = (k: number): number => {
+    const t = grid[(HALF * GRID + HALF + Math.round(far * k)) * 4];
+    return t <= 1 ? t : 0;
+  };
+  const broad = full > 0.7;
+  const [a, b] = [at(broad ? 0.36 : 0.2), at(broad ? 0.42 : 0.24)];
+  return b > a ? [a, b] : [a, 0];
 }
 
 /** 時刻 now に氷があるか。null は、いちばん大きかったときの形 */

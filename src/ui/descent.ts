@@ -4,14 +4,29 @@
  * だから手を止めると、すべてが同時に、ごくゆっくりした速さまで静まる。
  */
 import { FALL } from "../core/fate.ts";
+import { smooth } from "../core/sky.ts";
 
 /** スクロールの刻みをならす時間（秒）。すべてのものが同じだけならされる */
 const EASE = 0.085;
 
-/** 1m を何 px で落ちるか。急かさないように、画面 14 枚から 30 枚ぶんの道のりにする */
+/** 1m を何 px で落ちるか。急かさず、長すぎもしないように、画面 10 枚から 18 枚ぶんの道のりにする */
 export function pixelsPerMetre(span: number, height: number): number {
-  const px = Math.min(30 * height, Math.max(14 * height, span * 4));
+  const px = Math.min(18 * height, Math.max(10 * height, span * 3));
   return px / Math.max(span, 1);
+}
+
+/** 触れずに見ているとき、結晶が変わりつづける所と、そのあとの所にかける秒数 */
+const CHANGING = 46;
+const REST_OF_WAY = 11;
+/**
+ * ひとりでに落ちる速さ（1 秒に進む、道のりの割合）。
+ * @param u いまいる所 0..1
+ * @param until 結晶が大きさを変えおわる所 0..1
+ */
+export function pace(u: number, until: number): number {
+  const early = until / CHANGING;
+  const late = Math.max(early, (1 - until) / REST_OF_WAY);
+  return early + (late - early) * smooth(until - 0.02, until + 0.06, u);
 }
 
 /** 速さ v (px/s) のとき、まわりの雪が流れる速さ。速くなるほど抑えて、吹雪にしない */

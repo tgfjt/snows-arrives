@@ -5,11 +5,12 @@ import { fateOf, nurseries, widening } from "./fate.ts";
 import { cellsFor, grow, NEVER, RADIUS, wedge } from "./grow.ts";
 import type { Crystal } from "./grow.ts";
 import { cellAt, fold } from "./lattice.ts";
-import { duration, growsAt, metres, degrees, layerLine, round, shapeOf, story } from "./letter.ts";
+import { growsAt, metres, degrees, layerLine, round, shapeOf, story } from "./letter.ts";
 import { pack, unpack } from "./code.ts";
 import { sunAltitude } from "./sun.ts";
-import { colourAt, inkOn, luminance, stripOf, VIEW } from "./strip.ts";
-import { Descent, drift, facing, pixelsPerMetre, restSpeed } from "../ui/descent.ts";
+import { inkIsDark, lookAt, luminance } from "./look.ts";
+import { nextPeriod, periodsOf } from "./periods.ts";
+import { Descent, drift, facing, pace, pixelsPerMetre, restSpeed } from "../ui/descent.ts";
 import { pitch, scoreOf } from "../sound/score.ts";
 import nagaoka from "../../tests/skies/nagaoka.json";
 import paris from "../../tests/skies/paris.json";
@@ -192,16 +193,13 @@ describe("結果の文", () => {
   });
   it("結末が文と食い違わない", () => {
     expect(said(cold)).toContain(ja.letter.title.snow);
-    expect(said(cold)).toMatch(like([ja.letter.body.snow]));
     for (const [s, end] of [
       [warm, "rain"],
       [dryBelow, "gone"],
     ] as const) {
-      expect(said(s)).toContain(ja.letter.title[end]);
-      expect(said(s)).toMatch(like([ja.letter.body[end]]));
+      expect(said(s)).toMatch(like([ja.letter.title[end]]));
     }
-    expect(said(clear)).toContain(ja.letter.title.none);
-    for (const s of [cold, warm, dryBelow, clear]) {
+    for (const s of [cold, warm, dryBelow]) {
       for (let h = 9000; h >= 0; h -= 100) {
         expect(layerLine(fateOf(s), h).length).toBeGreaterThan(3);
       }
@@ -265,17 +263,15 @@ describe("取り寄せる時刻", () => {
     });
     vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ elevation: 5, hourly })));
     const place = { name: "東京", lat: 35.69, lon: 139.75, tz: "Asia/Tokyo" };
-    const week = await fromApi(place, start, start + 9000, new AbortController().signal).finally(() =>
-      vi.unstubAllGlobals(),
-    );
+    const week = await fromApi(place, start, new AbortController().signal).finally(() => vi.unstubAllGlobals());
     expect(week.start).toBe(start);
     expect(week.hours).toHaveLength(HOURS);
     expect(week.hours[0]?.[0].t).toBe(15);
   });
   it("時差に 30 分や 45 分のつく土地では、分も言う", () => {
-    expect(hourWord({ hour: 0, minute: 30 })).toBe("午前0時30分");
-    expect(hourWord({ hour: 17, minute: 45 })).toBe("午後5時45分");
-    expect(hourWord({ hour: 12, minute: 0 })).toBe(ja.date.noon);
+    expect(hourWord({ hour: 0, minute: 30 })).toBe("0時30分");
+    expect(hourWord({ hour: 17, minute: 45 })).toBe("17時45分");
+    expect(hourWord({ hour: 12, minute: 0 })).toBe("12時");
   });
 });
 
@@ -366,10 +362,6 @@ describe("高さごとの言葉", () => {
     expect(shapeOf(with_(plate), 4)).toBe("plate");
     expect(layerLine(with_(fern), 2800)).toBe(ja.falling.layer.tip);
   });
-  it("10 分に少しでも足りなければ「10分足らず」", () => {
-    expect(duration(599)).toBe(ja.measure.underTenMinutes);
-    expect(duration(601)).not.toBe(ja.measure.underTenMinutes);
-  });
   it("融けかけても、また凍る空気に入れば「融けはじめる」とは言わない", () => {
     const h = upper.steps[20].h;
     const air = upper.steps[20].air;
@@ -415,29 +407,47 @@ describe("言葉の JSON", () => {
   });
 });
 
-const contrast = (ink: string, back: number): number => {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = Number.parseInt(ink.slice(i, i + 2), 16) / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  const l = luminance([r, g, b]);
-  return (Math.max(l, back) + 0.05) / (Math.min(l, back) + 0.05);
-};
-describe("空の帯", () => {
-  it("着いたあとの文字は、どの時刻の雪の上でも 4.5:1 より読みやすい", () => {
-    for (let hour = 0; hour < 24; hour += 0.25) {
-      const { lit, shade } = stripOf({ ...cold, time: cold.time + hour * 3600 }, 9000).snow;
-      // App.svelte の inkLetter と同じ決めかた
-      const ink = inkOn(luminance(shade) * 0.75 + luminance(lit) * 0.25);
-      expect(contrast(ink, luminance(shade)), `${hour}`).toBeGreaterThan(4.5);
-      expect(contrast(ink, luminance(lit) * 0.4 + luminance(shade) * 0.6), `${hour}`).toBeGreaterThan(4.5);
+describe("空と氷の色", () => {
+  it("夜から昼まで途切れずに変わる。字の色と、シェーダーが保つ背景の明るさは 4.5:1 より離れる", () => {
+    let before = luminance(lookAt(-90).mid);
+    for (let sun = -30; sun <= 60; sun += 0.25) {
+      const now = luminance(lookAt(sun).mid);
+      expect(Math.abs(now - before), `${sun}`).toBeLessThan(0.03);
+      before = now;
+      const ink = inkIsDark(sun) ? 0.0085 : 0.93;
+      const back = inkIsDark(sun) ? 0.36 : 0.135;
+      expect((Math.max(ink, back) + 0.05) / (Math.min(ink, back) + 0.05), `${sun}`).toBeGreaterThan(4.5);
     }
   });
-  it("端でも途切れない", () => {
-    const strip = stripOf(cold, 6000);
-    expect(colourAt(strip, 0, 0)).toEqual(strip.colours[0]);
-    expect(colourAt(strip, 1, 1).every((x) => Number.isFinite(x))).toBe(true);
-    expect(VIEW).toBeLessThan(0.5);
+});
+
+const hourOf = (i: number): number => i % 24;
+
+describe("雪の降る時間帯", () => {
+  const snow = { ...fateOf(cold), size: 1 };
+  const none = fateOf(clear);
+  const plan = (text: string): Array<ReturnType<typeof fateOf>> =>
+    Array.from(text, (c) => (c === "." ? none : { ...snow, size: Number(c) }));
+  it("1 時間の切れ目はつなぎ、日の変わり目で分け、いちばん大きな結晶の時刻を開く", () => {
+    const fates = plan(`${".".repeat(5)}12.31${".".repeat(12)}22${"3".repeat(3)}${".".repeat(21)}`);
+    const days = periodsOf(fates, 0, hourOf);
+    expect(days.map((d) => d.periods)).toEqual([
+      [
+        { from: 5, to: 10, open: 8 },
+        { from: 22, to: 24, open: 22 },
+      ],
+      [{ from: 24, to: 27, open: 24 }],
+    ]);
+    expect(nextPeriod(days, 8)?.open).toBe(22);
+    expect(nextPeriod(days, 24)).toBeNull();
+  });
+  it("過ぎた時刻は並べない。いま降っていれば、いまを開く", () => {
+    const days = periodsOf(plan(`11123${".".repeat(19)}`), 2, hourOf);
+    expect(days[0].periods).toEqual([{ from: 2, to: 5, open: 2 }]);
+  });
+  it("雪のない日も並べる。予報が半日に満たない最後の日は、降らないとは言わない", () => {
+    expect(periodsOf(plan(".".repeat(52)), 0, hourOf)).toHaveLength(2);
+    expect(periodsOf(plan(".".repeat(62)), 0, hourOf)).toHaveLength(3);
   });
 });
 
@@ -489,15 +499,25 @@ describe("落下", () => {
     expect(drift(-300)).toBe(-drift(300));
     expect(drift(3000)).toBeLessThan(drift(300) * 2);
   });
-  it("道のりは画面 14 枚から 30 枚。手を離すと、ごくゆっくり落ちる", () => {
+  it("結晶が変わりおわったあとの道のりは、短い時間で過ぎる", () => {
+    for (const until of [0.2, 0.5, 1]) {
+      let seconds = 0;
+      for (let u = 0; u < 1; u += pace(u, until) / 60) {
+        seconds += 1 / 60;
+      }
+      expect(seconds).toBeGreaterThan(10);
+      expect(seconds).toBeLessThan(60);
+    }
+  });
+  it("道のりは画面 10 枚から 18 枚。手を離すと、ごくゆっくり落ちる", () => {
     for (const [span, h] of [
       [800, 900],
       [3000, 640],
       [11_000, 1200],
     ]) {
       const screens = (pixelsPerMetre(span, h) * span) / h;
-      expect(screens).toBeGreaterThanOrEqual(13.99);
-      expect(screens).toBeLessThanOrEqual(30.01);
+      expect(screens).toBeGreaterThanOrEqual(9.99);
+      expect(screens).toBeLessThanOrEqual(18.01);
     }
     expect(restSpeed(4)).toBeLessThan(20);
   });

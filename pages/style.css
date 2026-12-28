@@ -53,616 +53,322 @@ button:disabled {
   background: var(--veil);
   touch-action: pan-y;
 }
-.view.plain {
-  pointer-events: none;
-}
-.view.plain canvas {
-  position: absolute;
-  left: 0;
-  top: 0;
-}
-.handle {
+.flat {
   position: fixed;
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  border-radius: 50%;
-  pointer-events: none;
-  color: var(--ink);
-}
-.flight {
-  position: fixed;
-  z-index: 5;
   pointer-events: none;
 }
-
-/* ---- 上: どこの、いつの空か。右に、音と保存した結晶 ---- */
-.sky > header {
-  position: fixed;
-  z-index: 2;
-  inset: 0 0 auto;
-  padding: max(20px, env(safe-area-inset-top)) var(--edge) 0;
-  color: var(--ink);
-  pointer-events: none;
+.sky {
+  --top: #f4f8fc;
+  --low: #f4f8fc;
+  --on: #0a1826;
 }
-.sky > header > * {
-  pointer-events: auto;
+.sky.bright {
+  --low: #0a1826;
+  --on: #ffffff;
 }
-.where {
-  display: block;
-  min-height: 40px;
-  max-width: calc(100% - 150px);
-  margin-left: -10px;
-  padding: 7px 10px 2px;
-  text-align: left;
-  border-radius: 10px;
-}
-h1 {
-  margin: 0;
-  width: fit-content;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 22px;
-  line-height: 30px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-}
-h1 svg,
-.time svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  translate: 0 1px;
-  transition: translate 0.25s;
-}
-.time svg {
-  width: 13px;
-  height: 13px;
-  margin-left: 6px;
-}
-.where:hover svg {
-  translate: 0 3px;
-}
-.moment {
-  margin: 0;
-  line-height: 26px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 14px;
-  font-size: 16px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  width: fit-content;
-}
-.time {
-  margin-left: -10px;
-  min-height: 44px;
-  padding: 4px 10px 14px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-nav {
-  position: absolute;
-  top: max(20px, env(safe-area-inset-top));
-  right: var(--edge);
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-.icon {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-}
-.icon svg,
-.capsule svg {
-  width: 24px;
-  height: 24px;
+.sky button svg {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-nav a {
-  view-transition-name: box;
-  color: inherit;
-  text-decoration: none;
-  line-height: 44px;
-  font-variant-numeric: tabular-nums;
-}
-@media (hover: hover) {
-  nav a:hover,
-  .onward button:hover b {
-    text-decoration: underline;
-    text-underline-offset: 5px;
-    text-decoration-thickness: 1px;
-  }
-}
 
-/* ---- 右端: 高さの目盛り ---- */
-.scale {
+/* ---- 上: 場所と日時。右の端に音 ---- */
+.sky > header {
   position: fixed;
-  z-index: 1;
-  inset: 0 0 0 auto;
-  width: 104px;
-  color: var(--ink);
+  z-index: 2;
+  inset: 0 0 auto;
+  display: grid;
+  justify-items: start;
+  padding: max(12px, env(safe-area-inset-top)) calc(var(--edge) + 48px) 0 var(--edge);
+  color: var(--top);
   pointer-events: none;
-  overflow: hidden;
-  mask: linear-gradient(transparent 76px, #000 104px, #000 calc(100% - 120px), transparent calc(100% - 40px));
 }
-.scale p {
-  position: absolute;
-  right: 0;
-  top: 0;
-  margin: 0;
-  padding-right: 12px;
-  width: 100%;
-  text-align: right;
-  font-size: 17px;
-  font-weight: 500;
-  line-height: 20px;
-  font-variant-numeric: tabular-nums;
-  transform: translateY(calc(var(--y) - var(--h) * var(--m) - 21px));
-  border-bottom: 1px solid currentColor;
-  border-image: linear-gradient(90deg, transparent 45%, currentColor) 1;
-}
-.scale .behind {
-  border-image: linear-gradient(90deg, transparent 78%, currentColor 78%) 1;
-}
-.scale .off span,
-.scale .behind span {
-  opacity: 0;
-}
-/* 数字のあいだに、五等分の短い線 */
-.scale p::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  top: 21px;
-  width: 12px;
-  height: var(--gap);
-  background: repeating-linear-gradient(transparent 0 calc(var(--gap) / 5 - 1px), currentColor 0 calc(var(--gap) / 5));
-  opacity: 0.8;
-}
-.choosing .scale {
-  visibility: hidden;
-}
-
-/* ---- 左下: 高度計 ---- */
-.gauge {
-  position: fixed;
-  z-index: 1;
-  left: var(--edge);
-  bottom: max(34px, env(safe-area-inset-bottom));
-  color: var(--ink);
-  width: min(27em, calc(100vw - var(--edge) * 2));
-  pointer-events: none;
-  /* 空を替えたときは、前の明るい雪が消えてから字を出す */
-  transition: opacity 0.25s 0.3s;
-}
-.gauge p {
-  margin: 0;
-}
-.gauge .label {
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1.4;
-}
-.number {
-  width: fit-content;
-  line-height: 1;
-  margin: 2px 0 12px !important;
-  white-space: nowrap;
-}
-.number b {
-  font-weight: 400;
-  font-size: 60px;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-.number span {
-  font-size: 20px;
-  margin-left: 6px;
-}
-.air {
-  font-size: 16px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.layer {
-  font-size: 20px;
-  font-weight: 500;
-  line-height: 1.55;
-  margin-top: 12px !important;
-  /* 文が一行でも二行でも、上の数字の位置を変えない */
-  min-height: 3.1em;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-  white-space: pre-line;
-}
-.left {
-  font-size: 16px;
-  font-weight: 500;
-  margin-top: 6px !important;
-  min-height: 1.6em;
-  font-variant-numeric: tabular-nums;
-}
-.skip {
-  position: absolute;
-  right: 0;
-  top: 26px;
+.sky > header button {
   pointer-events: auto;
 }
-.leaving .skip {
-  pointer-events: none;
+h1 {
+  margin: 0;
+  max-width: 100%;
+  font: inherit;
 }
-.hint {
+.where,
+.time {
   display: flex;
   align-items: center;
-  gap: 6px;
-}
-.hint svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-/* 着いた結晶だけに目を向ける */
-.status {
-  /* となりの日時のボタンと、字の並びを揃える */
-  padding-top: 4px;
-  transition: opacity 0.25s;
-}
-.choosing .status,
-.leaving .status {
-  opacity: 0;
-}
-/* 結晶より先に、文だけを見せない */
-.waiting .card {
-  opacity: 0;
-}
-/* 着いたと言うのは、結晶が雪に触れてから */
-main:not(.arrived) .card {
-  opacity: 0;
-}
-/* 保存した絵。同じ結晶が育つまで、同じ場所に置いておく */
-.proxy {
-  position: fixed;
-  translate: -50% -50%;
-  rotate: 23.7deg;
-  pointer-events: none;
-}
-/* 触れた所の高度。結晶に重ならない、右上の角に出す */
-.lead {
-  position: fixed;
-  z-index: 1;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  stroke: #f4f8fc;
-  stroke-width: 1.5;
-  fill: #f4f8fc;
-}
-.lead circle {
-  stroke: #0a1826;
-}
-.tag {
-  position: fixed;
-  z-index: 1;
-  margin: 0;
-  translate: -100% 0;
-  padding: 2px 12px;
-  border-radius: 16px;
-  color: #0a1826;
-  background: #f4f8fc;
-  font-size: 17px;
+  gap: 8px;
+  min-height: 44px;
+  text-align: left;
   font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
 }
-.leaving .gauge {
-  opacity: 0;
-  transition-delay: 0s;
+.where {
+  font-size: 22px;
+  line-height: 1.3;
+}
+.where {
+  align-items: flex-end;
+  padding-bottom: 5px;
+}
+.where svg {
+  margin-bottom: 8px;
+}
+.time {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.where svg,
+.time svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+.status {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+.sound {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: calc(var(--edge) - 12px);
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.sound svg {
+  width: 22px;
+  height: 22px;
 }
 
-/* ---- 着地: 落ちた結果と、この結晶にすること ---- */
-.fall,
-.letter {
-  pointer-events: none;
-}
-.letter {
+/* ---- 下: 高度と「止める」 ---- */
+.low {
   position: fixed;
-  inset: 0 0 auto;
-  transform: translateY(100lvh);
-  height: 100lvh;
-  color: var(--ink-letter);
-}
-.card {
-  position: absolute;
+  z-index: 1;
   left: var(--edge);
   right: var(--edge);
   bottom: max(24px, env(safe-area-inset-bottom));
-  max-width: 480px;
-  transition: opacity 0.2s;
+  color: var(--low);
 }
-/* 選ぶ面が下から出ているあいだは、上に残した所を結晶だけにする */
-.choosing .card {
-  opacity: 0;
+.low p {
+  margin: 0;
 }
-.card h2 {
-  white-space: pre-line;
-  margin: 0 0 6px;
+.say,
+.facts {
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.6;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-break: strict;
+  text-wrap: balance;
+}
+.told {
+  animation: tell 6.5s both;
+}
+@keyframes tell {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  7%,
+  90% {
+    opacity: 1;
+  }
+}
+.facts {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 14px;
+}
+.number {
+  line-height: 48px;
+  white-space: nowrap;
+}
+.number b {
+  font-size: 44px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.number span:last-child {
+  margin-left: 4px;
+  font-size: 18px;
+}
+.hold,
+.main,
+.two button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: color-mix(in srgb, currentColor 11%, transparent);
+}
+.hold svg {
+  width: 13px;
+  height: 13px;
+}
+.sky .hold svg {
+  fill: currentColor;
+  stroke: none;
+}
+.main {
+  color: var(--on);
+  background: var(--low);
+}
+.hold:active,
+.main:active,
+.two button:active {
+  opacity: 0.7;
+}
+/* 文字だけのリンク */
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+.more a,
+.more button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+
+/* ---- 落ちおわったところ ---- */
+.fall {
+  pointer-events: none;
+}
+.end {
+  position: fixed;
+  z-index: 1;
+  left: var(--edge);
+  right: var(--edge);
+  bottom: max(12px, env(safe-area-inset-bottom));
+  color: var(--low);
+}
+.end h2,
+.failed h2 {
+  margin: 0;
   font-size: 24px;
   line-height: 1.4;
   font-weight: 500;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-.card p {
-  white-space: pre-line;
+.end p {
   margin: 0;
-  font-size: 16px;
+}
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 14px;
+}
+.two button {
+  padding: 0 8px;
+}
+.end .main {
+  width: 100%;
+  min-height: 56px;
+  margin-top: 14px;
+}
+.two + .main {
+  margin-top: 12px;
+}
+.end .main:has(span) {
+  justify-content: space-between;
+}
+.end .main span {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.end .seeking {
+  margin-top: 14px;
+  line-height: 56px;
+}
+
+/* ---- 待つ・つながらない ---- */
+.bar {
+  display: block;
+  width: 180px;
+  height: 2px;
+  margin-bottom: 12px;
+  background: linear-gradient(currentColor, currentColor) 0 0 / calc(var(--p) * 100%) 100% no-repeat
+    color-mix(in srgb, currentColor 24%, transparent);
+}
+.failed {
+  max-width: 480px;
+}
+.failed p {
+  margin: 8px 0 16px;
+  font-size: 15px;
   font-weight: 500;
   line-height: 1.7;
   word-break: keep-all;
   overflow-wrap: anywhere;
-  text-wrap: pretty;
-}
-.card .touch {
-  margin-top: 8px;
-  /* 触れているあいだ文が一行になっても、下のボタンを動かさない */
-  min-height: 2lh;
-  white-space: pre-line;
-  font-size: 16px;
-  font-variant-numeric: tabular-nums;
-}
-.card button {
-  pointer-events: auto;
-}
-.acts {
-  display: flex;
-  gap: 10px;
-  margin-top: 16px;
-}
-.capsule {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 24px;
-  border-radius: 24px;
-  font-size: 16px;
-  font-weight: 500;
-  white-space: nowrap;
-  background: color-mix(in srgb, currentColor 14%, transparent);
-  transition:
-    background 0.2s,
-    scale 0.25s;
-}
-.acts .capsule {
-  flex: 1 1 0;
-  padding: 0 8px;
-}
-.capsule:hover {
-  background: color-mix(in srgb, currentColor 22%, transparent);
-}
-.capsule:active {
-  scale: 0.97;
-}
-.capsule.main {
-  color: #0a1826;
-  background: #f4f8fc;
-}
-.bright .capsule.main {
-  color: #f4f8fc;
-  background: #0a1826;
-}
-.capsule.main:hover {
-  background: #fff;
-}
-.bright .capsule.main:hover {
-  background: #1c3048;
-}
-.onward {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  margin-top: 14px;
-  gap: 10px;
-}
-/* 次に見る空と結晶。左の字の下に、いつ、どこの結晶かを添える */
-.onward button {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-content: center;
-  align-items: center;
-  min-height: 60px;
-  padding: 6px 14px;
-  border-radius: 16px;
-  background: color-mix(in srgb, currentColor 9%, transparent);
-  text-align: left;
-  line-height: 1.45;
-}
-.seeking {
-  margin: 0;
-  min-height: 48px;
-  display: grid;
-  align-items: center;
-}
-.onward b {
-  font-size: 16px;
-  font-weight: 500;
-  word-break: keep-all;
-}
-.onward span {
-  grid-column: 1 / -1;
-  font-size: 14px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.onward button:active {
-  opacity: 0.6;
-}
-/* 雪のない空では、次に見る空が主役になる */
-.onward.empty {
-  margin-top: 14px;
-  grid-auto-flow: row;
-}
-.onward.empty button {
-  min-height: 48px;
-}
-.onward.empty button:has(span) {
-  grid-template-columns: 1fr auto auto;
-  column-gap: 12px;
-}
-.onward.empty span {
-  grid-column: 2;
-  grid-row: 1;
-}
-.onward.empty button svg {
-  grid-column: -2;
-  grid-row: 1;
-}
-/* いちばん勧める行き先は、ほかの行と分けて、はっきり押せる形にする */
-.onward.empty button.main svg {
-  order: 1;
-}
-.onward.empty button.main {
-  display: flex;
-  min-height: 48px;
-  gap: 10px;
-  justify-content: center;
-  padding: 0 18px;
-  border-radius: 24px;
-}
-.card h3 {
-  margin: 0;
-  padding: 24px 0 6px;
-  font-size: 14px;
-  font-weight: 500;
-}
-.card .shelf li img {
-  max-height: 96px;
-}
-.card .shelf li b {
-  margin-top: 0;
-}
-.record {
-  transition: opacity 0.6s 0.5s;
-}
-.record.soon {
-  opacity: 0;
-  transition: none;
-}
-.onward svg,
-.capsule .go {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.onward svg,
-.capsule .go {
-  width: 12px;
-  height: 12px;
-  margin-left: -2px;
-}
-.capsule .go.off {
-  display: none;
-}
-.paper {
-  display: none;
-}
-
-/* ---- 待つ・つながらない ---- */
-.wait,
-.failed {
-  position: fixed;
-  z-index: 1;
-  left: var(--edge);
-  bottom: max(34px, env(safe-area-inset-bottom));
-  color: var(--ink);
-}
-.wait p {
-  margin: 0;
-  font-weight: 500;
-}
-.wait i {
-  display: block;
-  width: 180px;
-  height: 2px;
-  margin-bottom: 14px;
-  border-radius: 1px;
-  background: linear-gradient(currentColor, currentColor) 0 0 / calc(var(--p) * 100%) 100% no-repeat
-    color-mix(in srgb, currentColor 22%, transparent);
-}
-.failed {
-  width: min(30em, calc(100vw - var(--edge) * 2));
-}
-.failed h2 {
-  margin: 0 0 8px;
-  font-size: 22px;
-  font-weight: 500;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
-.failed p {
-  font-weight: 500;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-  margin: 0 0 20px;
 }
 .shelf {
   list-style: none;
-  margin: 0;
+  margin: 24px 0 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
-.failed .shelf {
-  margin-top: 28px;
-}
-.shelf li button {
-  pointer-events: auto;
+.shelf button {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
   width: 100%;
   text-align: left;
   font-size: 14px;
   line-height: 1.5;
-  align-content: start;
 }
-.shelf li b {
-  margin-top: 8px;
-  font-size: 15px;
+.shelf b {
   font-weight: 500;
   word-break: keep-all;
 }
-.shelf li span {
-  font-weight: 500;
+.shelf span {
   white-space: pre-line;
 }
-.shelf li img {
+.shelf img {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1;
+  max-height: 104px;
   object-fit: contain;
+  object-position: left;
+}
+
+/* 空の外の画面で使う、一つだけのボタン */
+.capsule {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: 12px;
+  color: #0a1826;
+  background: #f4f8fc;
+  font-size: 16px;
+  font-weight: 500;
+  text-decoration: none;
 }
 
 /* ---- 知らせ ---- */
@@ -689,6 +395,9 @@ main:not(.arrived) .card {
   white-space: nowrap;
 }
 .toast .capsule {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 12px;
   background: #0a1826;
   color: #f4f8fc;
 }
@@ -719,238 +428,78 @@ main:not(.arrived) .card {
   }
 }
 
-/* ---- 狭い画面 ---- */
+/* ---- 画面の大きさごと ---- */
 @media (max-width: 767px) and (orientation: portrait) {
   :root {
-    --edge: 20px;
-  }
-  .sky > header,
-  nav {
-    padding-top: 0;
-  }
-  .sky > header {
-    top: max(10px, env(safe-area-inset-top));
-  }
-  /* 下の日時のボタンと、押せる範囲が重ならない高さ */
-  nav {
-    top: 0;
-    gap: 6px;
-  }
-  .where {
-    min-height: 44px;
-    max-width: calc(100% - 166px);
-    padding: 7px 0 7px 10px;
-  }
-  .scale {
-    mask: linear-gradient(transparent 76px, #000 104px, #000 calc(100% - 330px), transparent calc(100% - 270px));
-  }
-  .number b {
-    font-size: 52px;
-  }
-  h1 {
-    font-size: 21px;
-  }
-  h1:not(.long) {
-    white-space: nowrap;
-  }
-  h1.long {
-    font-size: 18px;
-    line-height: 24px;
-    letter-spacing: 0;
-    gap: 3px;
-    overflow-wrap: anywhere;
-  }
-  .layer {
-    font-size: 18px;
-  }
-  nav a {
-    font-size: 15px;
-    font-weight: 500;
-  }
-  .card {
-    bottom: max(12px, env(safe-area-inset-bottom));
-  }
-  .card h2 {
-    font-size: 22px;
+    --edge: 24px;
   }
 }
 @media (max-width: 359px) {
-  .card p {
-    font-size: 14px;
-  }
-  .shelf li b {
-    font-size: 14px;
+  :root {
+    --edge: 20px;
   }
   .number b {
-    font-size: 44px;
+    font-size: 38px;
   }
-  .layer {
+  .say {
     font-size: 16px;
   }
-  .skip {
-    top: 22px;
-    min-height: 44px;
-    padding: 0 14px;
-    font-size: 14px;
+  .end h2,
+  .failed h2 {
+    font-size: 21px;
   }
-}
-/* 小さなスマートフォンでは、結晶の場所を残すために詰める */
-@media (max-width: 767px) and (max-height: 700px) and (orientation: portrait) {
-  .card p {
+  .two button,
+  .main {
     font-size: 15px;
-    line-height: 1.6;
-  }
-  .acts {
-    margin-top: 10px;
-  }
-  .onward {
-    margin-top: 10px;
-  }
-  .onward button {
-    min-height: 52px;
   }
 }
-@media (max-width: 359px) and (orientation: portrait) {
-  .card p,
-  .card .touch {
-    font-size: 14px;
-    letter-spacing: -0.02em;
-  }
-  .onward b {
-    font-size: 14px;
-  }
-  .onward button {
-    padding: 6px 10px;
+/* 広い画面では、操作を左の下に集める */
+@media (min-width: 600px) {
+  .low,
+  .end {
+    right: auto;
+    width: min(400px, 44vw);
   }
 }
-/* 背の低い画面 */
-@media (max-height: 560px) and (orientation: landscape) {
+@media (max-height: 420px) {
   :root {
     --edge: 28px;
   }
-  .sky > header,
-  nav {
-    top: 0;
-    padding-top: 0;
+  .low,
+  .end {
+    bottom: 10px;
   }
-  .sky > header {
-    top: 10px;
+  .where,
+  .time {
+    min-height: 40px;
   }
-  .card {
-    right: auto;
-    width: min(424px, 60vw);
-    bottom: 18px;
-  }
-  .card h2 {
-    font-size: 20px;
-  }
-  .card p,
-  .card .touch {
-    font-size: 14px;
-    line-height: 1.6;
-  }
-  .acts {
-    margin-top: 10px;
-  }
-  .capsule {
+  .end .main,
+  .two button {
     min-height: 44px;
+    margin-top: 0;
   }
-  .onward {
-    margin-top: 10px;
-  }
-  .onward button {
-    min-height: 50px;
-  }
-  .scale {
-    mask: linear-gradient(transparent 60px, #000 100px, #000 calc(100% - 120px), transparent calc(100% - 70px));
-  }
-  .number b {
-    font-size: 40px;
-  }
-  .skip {
-    position: fixed;
-    top: auto;
-    right: var(--edge);
-    bottom: 16px;
-  }
-  .layer {
-    font-size: 16px;
-    margin-top: 6px !important;
-  }
-  .gauge {
-    bottom: 12px;
-    width: calc(64vw - 40vh - var(--edge));
+  .end .main,
+  .two {
+    margin-top: 8px;
   }
   .failed {
     width: calc(100vw - var(--edge) * 2);
-    bottom: 12px;
+    max-width: none;
+    padding-right: 46%;
   }
-  .shelf {
+  .failed .shelf {
     position: absolute;
     right: 0;
     bottom: 0;
-    width: 46%;
-  }
-  .failed h2,
-  .failed p {
-    max-width: 48%;
+    width: 42%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before {
     transition: none !important;
-    animation: none !important;
   }
-}
-
-/* ---- 紙に刷る: 結晶の図と文を一枚に ---- */
-@media print {
-  @page {
-    size: A5 landscape;
-    margin: 12mm;
-  }
-  html,
-  body {
-    background: #fff;
-  }
-  .view,
-  .handle,
-  .gauge,
-  .scale,
-  .touch,
-  .acts,
-  .onward,
-  .stand,
-  .fall,
-  dialog,
-  .sky > header {
-    display: none !important;
-  }
-  .letter {
-    position: static;
-    transform: none !important;
-    height: auto;
-    padding: 0;
-    color: #0a1826;
-    display: flex;
-    flex-direction: row-reverse;
-    justify-content: space-between;
-    align-items: flex-start;
-  }
-  .card {
-    position: static;
-    margin: 0;
-    text-align: left;
-    font-size: 11pt;
-  }
-  .paper {
-    display: block;
-    margin: 0;
-    font-size: 8pt;
-  }
-  .paper img {
-    width: 96mm;
-    height: 96mm;
+  .told {
+    animation: none;
   }
 }

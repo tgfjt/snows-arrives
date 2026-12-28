@@ -7,7 +7,7 @@ export const CARD = { width: 540, height: 675, dpr: 2 };
 export async function postcard(
   scene: HTMLCanvasElement,
   ink: string,
-  heading: string,
+  place: string,
   moment: string,
   lines: Array<string>,
 ): Promise<File | null> {
@@ -22,14 +22,14 @@ export async function postcard(
     ctx.font = `${weight} ${size}px ${fontFamily}`;
     ctx.fillText(text, 32, y);
   };
-  write(heading, 27, 508);
-  write(moment, 17, 538);
+  write(place, 27, 528);
+  write(moment, 17, 558);
   for (const [i, line] of lines.entries()) {
-    write(line, 17, 580 + i * 27);
+    write(line, 17, 600 + i * 27);
   }
   ctx.textAlign = "right";
   ctx.font = `500 15px ${fontFamily}`;
-  ctx.fillText(t("share.from"), CARD.width - 32, 508);
+  ctx.fillText(t("share.from"), CARD.width - 32, 528);
   const blob = await new Promise<Blob | null>((done) => {
     scene.toBlob(done, "image/jpeg", 0.92);
   });

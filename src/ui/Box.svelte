@@ -3,13 +3,14 @@
   import { fateOf } from "../core/fate.ts";
   import { unpack } from "../core/code.ts";
   import { shapeWord } from "../core/letter.ts";
-  import { gradient, stripOf } from "../core/strip.ts";
+  import { backdrop, lookAt } from "../core/look.ts";
+  import { sunAltitude } from "../core/sun.ts";
   import { specimens } from "../data/store.ts";
   import type { Specimen } from "../data/store.ts";
   import { lines, soft, t } from "../text/index.ts";
   import { dateWord, hourWord, local, momentIn } from "./time.ts";
 
-  /** 一枚ずつの背景は、その結晶が落ちてきた空の色を上から下まで写したもの */
+  /** 一枚ずつの背景は、その結晶が落ちてきた時刻の空の色 */
   interface Tile {
     s: Specimen;
     sky: string;
@@ -36,7 +37,7 @@
     return [
       {
         s,
-        sky: gradient(stripOf(got.sky, fate.top)),
+        sky: backdrop(lookAt(sunAltitude(got.sky.time, got.sky.lat, got.sky.lon))),
         when: momentIn(l, new Date().getFullYear()),
         shape: shapeWord(fate, s.full),
         size: t("box.size", { size: fate.size.toFixed(1) }),
@@ -84,7 +85,7 @@
       </div>
     </div>
   {:else if tiles}
-    <p class="lead">{soft(t("box.lead"))}</p>
+    <p class="guide">{soft(t("box.lead"))}</p>
     <ul class={{ few: tiles.length < 3 }}>
       {#each tiles as c (c.s.id)}
         <li style:background={c.sky}>
@@ -144,7 +145,7 @@
     font-size: 18px;
     font-weight: 500;
   }
-  .lead {
+  .guide {
     margin: 0;
     padding: 4px 40px 18px;
     font-weight: 500;
@@ -176,7 +177,6 @@
     display: block;
     width: 100%;
     height: auto;
-    filter: brightness(1.18);
     transition: scale 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   li:hover img {
@@ -235,7 +235,7 @@
     header {
       padding: 8px 20px;
     }
-    .lead {
+    .guide {
       padding: 4px 20px 16px;
     }
     ul {

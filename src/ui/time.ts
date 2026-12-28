@@ -35,13 +35,11 @@ export function local(unix: number, offset: number): Local {
   };
 }
 
-export function hourWord({ hour: h, minute }: Pick<Local, "hour" | "minute">): string {
-  const plain = t(h < 12 ? "date.morning" : "date.afternoon", { hour: h % 12 });
+/** 天気予報と同じく、24 時間で言う */
+export function hourWord({ hour, minute }: Pick<Local, "hour" | "minute">): string {
+  const plain = t("date.hour", { hour });
   // 時差に 30 分や 45 分のつく土地では、正時の空が半端な時刻になる
-  if (minute > 0) {
-    return t("date.withMinutes", { hour: plain, minutes: minute });
-  }
-  return h % 12 === 0 ? t(h === 0 ? "date.midnight" : "date.noon") : plain;
+  return minute > 0 ? t("date.withMinutes", { hour: plain, minutes: minute }) : plain;
 }
 
 export const yearWord = (l: Local): string => t("date.year", { year: l.year });

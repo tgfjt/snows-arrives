@@ -2,48 +2,49 @@
   import { locatePlace, locateTrouble, searchPlaces, SNOWLANDS } from "../data/places.ts";
   import type { Place } from "../data/places.ts";
   import type { Fate } from "../core/fate.ts";
-  import { pieces, t } from "../text/index.ts";
-  import Week from "./Week.svelte";
+  import type { Day } from "../core/periods.ts";
+  import type { Level } from "../core/sky.ts";
+  import { pieces, soft, t } from "../text/index.ts";
+  import Days from "./Days.svelte";
+  import type { Local } from "./time.ts";
 
   interface Props {
     open: boolean;
     /** 場所を選ぶ面か、日時を選ぶ面か */
     aim: "place" | "time";
     place: Place | null;
-    date: string;
-    /** いま見ている空の日 */
-    shown: string;
-    min: string;
-    max: string;
+    /** 雪の降る時間帯。いまから先の、日ごとの並び */
+    days: Array<Day>;
+    snowing: boolean;
     fates: Array<Fate | null>;
-    /** 一週間の始まり。届いた雪を見ているときは null */
-    start: number | null;
-    offset: number;
-    now: number;
+    hours: Array<Array<Level> | null>;
+    ground: number;
     index: number;
-    panel: { bg: string; ink: string };
+    localAt: (i: number) => Local;
+    panel: string;
+    /** 雪のない場所で勧める、ほかの場所の名 */
+    goal: string;
     onhour: (i: number) => void;
+    onvisit: () => void;
     onplace: (p: Place) => void;
-    ondate: (d: string) => void;
     onclose: () => void;
   }
   let {
     open,
     aim,
     place,
-    date,
-    shown,
-    min,
-    max,
+    days,
+    snowing,
     fates,
-    start,
-    offset,
-    now,
+    hours,
+    ground,
     index,
+    localAt,
     panel,
+    goal,
     onhour,
+    onvisit,
     onplace,
-    ondate,
     onclose,
   }: Props = $props();
 
@@ -55,13 +56,14 @@
     isj: "https://nlftp.mlit.go.jp/isj/",
   };
 
+  /** 予報の最後の時刻 */
+  const last = $derived(localAt(Math.max(0, hours.length - 1)));
   let dialog: HTMLDialogElement;
   let text = $state("");
   let found = $state<Array<Place>>([]);
   let searched = $state(false);
   let trouble = $state("");
   let locating = $state(false);
-  let dateNote = $state("");
   let turn = 0;
   /** 場所の名を打ちこんでいるか。狭い画面では、面を広げて結果の場所をつくる */
   let typing = $state(false);
@@ -72,7 +74,6 @@
       found = [];
       searched = false;
       trouble = "";
-      dateNote = "";
       typing = false;
       dialog.showModal();
     } else if (!open && dialog.open) {
@@ -109,27 +110,14 @@
       locating = false;
     }
   }
-
-  function pickDate(value: string) {
-    if (value === "") {
-      return;
-    }
-    if (value < min || value > max) {
-      dateNote = t("places.dateOutOfRange");
-      return;
-    }
-    dateNote = "";
-    ondate(value);
-  }
 </script>
 
-<!-- 空を選ぶ面。後ろの空は隠さず、時刻を動かすとその場で変わる -->
+<!-- 場所か日時を選ぶ面 -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <dialog
   bind:this={dialog}
   aria-labelledby="places-title"
-  style:--panel={panel.bg}
-  style:--panel-ink={panel.ink}
+  style:--panel={panel}
   {onclose}
   onclick={(e) => e.target === dialog && dialog.close()}
 >
@@ -142,19 +130,15 @@
     }}
   >
     <header>
-      <h2 id="places-title" class={{ sole: aim === "place" }}>
-        {t(aim === "place" ? "places.placeTitle" : "places.timeTitle")}
+      <h2 id="places-title">
+        {aim === "place"
+          ? t("places.placeTitle")
+          : place
+            ? t("dates.title", { place: place.name })
+            : t("dates.untitled")}
       </h2>
-      <button
-        class={["shut", { done: aim === "time" }]}
-        onclick={() => dialog.close()}
-        aria-label={t(aim === "time" ? "places.done" : "places.close")}
-      >
-        {#if aim === "time"}
-          {t("places.done")}
-        {:else}
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
-        {/if}
+      <button class="shut" onclick={() => dialog.close()} aria-label={t("places.close")}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
       </button>
       {#if aim === "place"}
         <form
@@ -174,27 +158,26 @@
             oninput={(e) => void search(e.currentTarget.value)}
           />
         </form>
-      {:else}
-        <input
-          id="sky-date"
-          type="date"
-          aria-label={t("places.date")}
-          {min}
-          {max}
-          value={date || shown}
-          onchange={(e) => pickDate(e.currentTarget.value)}
-        />
       {/if}
     </header>
 
     {#if trouble}<p class="note" role="alert">{trouble}</p>{/if}
 
     {#if aim === "time"}
-      {#if start !== null && place}
-        <Week {fates} {start} {offset} {now} {index} onpick={onhour} />
+      {#if !place}
+        <p class="note">{soft(t("dates.received"))}</p>
+      {:else if snowing}
+        {#key days}
+          <Days {days} {fates} {hours} {ground} {index} {localAt} onpick={onhour} />
+        {/key}
+      {:else if days.length > 0}
+        <p class="note">{soft(t("dates.empty", { place: place.name, month: last.month, day: last.day }))}</p>
+        {#if goal}
+          <button class="main" onclick={onvisit}>{t("letter.seek", { place: goal })}</button>
+        {:else}
+          <p class="note" role="status">{t("letter.seeking")}</p>
+        {/if}
       {/if}
-      {#if date}<button class="reset" onclick={() => ondate("")}>{t("places.dateReset")}</button>{/if}
-      {#if dateNote}<p class="note" role="alert">{dateNote}</p>{/if}
     {:else if searched}
       {#if found.length > 0}
         <ul>
@@ -261,8 +244,8 @@
     margin: 0;
     padding: 0;
     border: 0;
-    border-radius: 20px;
-    color: var(--panel-ink);
+    border-radius: 16px;
+    color: #f4f8fc;
     background: var(--panel);
     box-shadow: 0 24px 80px rgb(4 12 28 / 0.28);
     overflow: auto;
@@ -293,7 +276,7 @@
     z-index: 1;
     top: 0;
     display: grid;
-    grid-template-columns: 1fr auto auto;
+    grid-template-columns: 1fr auto;
     align-items: center;
     gap: 8px 6px;
     margin: 0 -28px -12px;
@@ -301,9 +284,11 @@
     background: var(--panel);
   }
   h2 {
-    white-space: nowrap;
     margin: 0;
-    font-size: 18px;
+    font-size: 20px;
+    line-height: 1.4;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
     font-weight: 500;
   }
   h3 {
@@ -320,14 +305,8 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  #sky-date {
-    grid-column: 2;
-    grid-row: 1;
-    width: auto;
-    font-size: 16px;
-  }
   .shut {
-    grid-column: 3;
+    grid-column: 2;
     grid-row: 1;
     width: 44px;
     height: 44px;
@@ -336,28 +315,8 @@
     place-items: center;
     border-radius: 50%;
   }
-  /* 選び終えたことを決めるボタン */
-  .done {
-    white-space: nowrap;
-    width: auto;
-    margin: 0 0 0 6px;
-    padding: 0 18px;
-    border-radius: 22px;
-    color: #0a1826;
-    background: #f4f8fc;
-    font-weight: 500;
-  }
-  .done:hover {
-    background: #fff;
-  }
-  .reset {
-    font-weight: 500;
-  }
   form {
     grid-column: 1 / -1;
-  }
-  .sole {
-    grid-column: 1 / 3;
   }
   label {
     font-size: 16px;
@@ -367,7 +326,7 @@
     font-size: 17px;
     font-weight: 500;
     color: inherit;
-    background: color-mix(in srgb, var(--panel-ink) 9%, transparent);
+    background: color-mix(in srgb, #f4f8fc 9%, transparent);
     border: 0;
     border-radius: 10px;
     padding: 0 14px;
@@ -409,9 +368,15 @@
     color: inherit;
     text-underline-offset: 3px;
   }
-  .reset {
-    min-height: 44px;
+  .main {
     justify-self: start;
+    min-height: 52px;
+    padding: 0 20px;
+    border-radius: 12px;
+    color: #0a1826;
+    background: #f4f8fc;
+    font-size: 16px;
+    font-weight: 500;
   }
   ul {
     list-style: none;
@@ -434,7 +399,7 @@
   li button:hover,
   li button[aria-current="true"],
   .shut:hover {
-    background: color-mix(in srgb, var(--panel-ink) 7%, transparent);
+    background: color-mix(in srgb, #f4f8fc 7%, transparent);
   }
   li span {
     grid-column: 1;
@@ -457,27 +422,14 @@
     font-size: 15px;
     font-weight: 500;
   }
-  @media (max-width: 359px) {
-    h2 {
-      font-size: 16px;
-    }
-    .done {
-      padding: 0 12px;
-      margin-left: 0;
-    }
-    #sky-date {
-      padding: 0 6px;
-      font-size: 15px;
-      letter-spacing: -0.03em;
-    }
-  }
   /* 狭い画面では、下から出る面にして、上に空を残す */
   @media (max-width: 767px), (max-width: 900px) and (orientation: portrait) {
     dialog {
       inset: auto 0 0;
       width: 100%;
-      max-height: 62svh;
-      border-radius: 20px 20px 0 0;
+      height: 86svh;
+      max-height: 86svh;
+      border-radius: 16px 16px 0 0;
     }
     /* 探しているあいだは上まで広げ、キーボードが出ても結果が見えるようにする */
     dialog:has(.tall) {
@@ -502,7 +454,8 @@
   }
   @media (min-width: 768px) and (max-width: 900px) and (orientation: portrait) {
     dialog {
-      max-height: 56svh;
+      height: 66svh;
+      max-height: 66svh;
     }
     dialog:has(.tall) {
       height: 80svh;

@@ -13,8 +13,8 @@ for (const [i, [, code]] of codes.entries()) {
   const page = await browser.newPage({ viewport: { width: 700, height: 700 }, reducedMotion: "reduce" });
   // k は保存した結晶のリンク。落ちおわったところから開く
   await page.goto(`http://localhost:4778${BASE}#k=${code}`);
-  await page.click(".acts .main:not([disabled])", { timeout: 60_000 });
-  await page.waitForSelector('.acts [aria-pressed="true"]');
+  await page.click(".two button:first-child:not([disabled])", { timeout: 60_000 });
+  await page.waitForSelector('.two [aria-pressed="true"]');
   const url = await page.evaluate(async () => {
     const db = await new Promise((ok) => {
       indexedDB.open("snows-arrives", 1).onsuccess = (e) => ok(e.target.result);

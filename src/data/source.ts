@@ -46,10 +46,8 @@ export function toHours(table: Table, count: number): Array<Array<Level> | null>
 const vars = (): Array<string> => PRESSURES.flatMap((p) => KINDS.map((k) => `${k}_${p}hPa`));
 const day = (hour: number): string => new Date(hour * 3600e3).toISOString().slice(0, 10);
 
-export async function fromApi(place: Place, start: number, now: number, signal: AbortSignal): Promise<SkyWeek> {
-  const old = start < now - 24 * 60;
-  const host = old ? "historical-forecast-api" : "api";
-  const url = new URL(`https://${host}.open-meteo.com/v1/forecast`);
+export async function fromApi(place: Place, start: number, signal: AbortSignal): Promise<SkyWeek> {
+  const url = new URL("https://api.open-meteo.com/v1/forecast");
   url.searchParams.set("latitude", String(place.lat));
   url.searchParams.set("longitude", String(place.lon));
   url.searchParams.set("hourly", vars().join(","));
@@ -137,20 +135,19 @@ export interface Asked {
 
 const keyOf = (place: Place, start: number): string => `${place.lat.toFixed(2)},${place.lon.toFixed(2)},${start},2`;
 
-/** ある日（既定は今日）を含む 8 日ぶんの空を取り寄せる。 */
-export async function askSky(place: Place, date: number | null, onProgress?: (u: number) => void): Promise<Asked> {
+/** きのうから 8 日ぶんの空を取り寄せる。 */
+export async function askSky(place: Place, onProgress?: (u: number) => void): Promise<Asked> {
   const now = Math.floor(Date.now() / 3600e3);
-  const start = date ?? Math.floor(now / 24) * 24 - 24;
+  const start = Math.floor(now / 24) * 24 - 24;
   const key = keyOf(place, start);
   const kept = await recall<SkyWeek>(key);
-  const past = start + HOURS < now - 48;
-  if (kept && (past || Date.now() - kept.fetched < 3600e3)) {
+  if (kept && Date.now() - kept.fetched < 3600e3) {
     return { week: kept, stale: false };
   }
   try {
     let week: SkyWeek;
     try {
-      week = await fromApi(place, start, now, AbortSignal.timeout(7000));
+      week = await fromApi(place, start, AbortSignal.timeout(7000));
     } catch (error) {
       if (!navigator.onLine) {
         throw error;
@@ -161,7 +158,7 @@ export async function askSky(place: Place, date: number | null, onProgress?: (u:
     return { week, stale: false };
   } catch (error) {
     // きのうまでに取り寄せた空にも、きょうの予報は入っている
-    for (let back = 0; back <= (date === null ? 144 : 0); back += 24) {
+    for (let back = 0; back <= 144; back += 24) {
       const old = back === 0 ? kept : await recall<SkyWeek>(keyOf(place, start - back));
       if (old) {
         return { week: old, stale: true };
