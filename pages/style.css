@@ -106,7 +106,8 @@ h1 {
   font-weight: 500;
   letter-spacing: 0.02em;
 }
-h1 svg {
+h1 svg,
+.time svg {
   width: 16px;
   height: 16px;
   fill: none;
@@ -116,6 +117,11 @@ h1 svg {
   stroke-linejoin: round;
   translate: 0 1px;
   transition: translate 0.25s;
+}
+.time svg {
+  width: 13px;
+  height: 13px;
+  margin-left: 6px;
 }
 .where:hover svg {
   translate: 0 3px;
@@ -129,6 +135,9 @@ h1 svg {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   width: fit-content;
+}
+.time {
+  white-space: nowrap;
 }
 nav {
   position: absolute;
@@ -204,6 +213,7 @@ nav a {
 .scale .behind {
   border-image: linear-gradient(90deg, transparent 82%, currentColor 82%) 1;
 }
+.scale .off span,
 .scale .behind span {
   opacity: 0;
 }
@@ -478,10 +488,11 @@ nav a {
   margin-top: 0;
 }
 .record {
-  transition: opacity 0.6s;
+  transition: opacity 0.6s 1.4s;
 }
 .record.soon {
   opacity: 0;
+  transition: none;
 }
 .onward svg,
 .capsule .go {

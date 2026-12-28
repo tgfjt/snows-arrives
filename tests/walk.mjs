@@ -54,8 +54,8 @@ const steps = {
     p.waitForFunction(
       (none) =>
         document.querySelector(".handle") ||
-        (document.querySelector(".gauge") && document.querySelector(".letter .text")?.innerText.includes(none)),
-      ja.letter.noSnow[0],
+        document.querySelector(".card h2")?.textContent.replaceAll("\u200B", "").includes(none),
+      ja.letter.title.none,
       { timeout: 45_000 },
     ),
   // f: 0..1 は空の中、1..2 は着地
@@ -75,15 +75,28 @@ const steps = {
       await p.waitForTimeout(400);
     }
   },
+  /** 記録の i 番目の時刻へ。記録は東京の 12 月 25 日午前 9 時から始まる */
   hour: async (p, i) => {
     await p.locator(".where").click();
-    await p.locator(".strip input").fill(String(i));
+    await p
+      .locator(".days button")
+      .nth(Math.floor((9 + i) / 24))
+      .click();
+    await p.locator(".strip input").fill(String((9 + i) % 24));
     await p.keyboard.press("Escape");
     await p.waitForFunction(() => !document.querySelector("dialog[open]"));
     await p.evaluate(() => document.activeElement?.blur());
     await p.waitForTimeout(250);
   },
-  text: (p, sel) => p.locator(sel).first().innerText(),
+  /** 画面の字。改行の位置を決めるための見えない印は除く */
+  text: async (p, sel) => (await p.locator(sel).first().innerText()).replaceAll(/[\u200B\u2060]/g, ""),
+  /** 触れている部分の高度を伝える文が出るまで待つ */
+  reading: (p, on = true) =>
+    p.waitForFunction(
+      ([head, on]) => (document.querySelector(".touch")?.innerText ?? "").startsWith(head) === on,
+      [ja.letter.reading.split("{")[0], on],
+      { timeout: 6000 },
+    ),
   /** 題の下の日時。間隔のための空白は除く */
   when: async (p) => (await steps.text(p, ".moment")).replaceAll(/\s/g, ""),
 };
@@ -128,16 +141,15 @@ async function fits(t, sizes) {
       }
     };
     await steps.at(p, 0.5);
-    await check("空", [".gauge p", ".hint.on"]);
+    await check("空", [".gauge p", ".skip"]);
     await steps.rest(p);
-    const land = [".letter .text p", ".letter button", ".touch"];
-    await check("地上", (w < 768 && h > w) || h <= 560 ? land : [...land, ".gauge"]);
+    await check("地上", [".card h2", ".card p", ".card button"]);
     // 結晶が、手紙にも操作にもかからない
     const clear = await p.evaluate(() => {
       const c = document.querySelector(".handle").getBoundingClientRect();
       const r = (c.width / 2.1) * 0.9;
       const [x, y] = [c.left + c.width / 2, c.top + c.height / 2];
-      return [...document.querySelectorAll(".letter .text p, .letter button")]
+      return [...document.querySelectorAll(".card h2, .card p, .card button")]
         .filter((e) => {
           const b = e.getBoundingClientRect();
           const dx = Math.max(b.left - x, 0, x - b.right);
@@ -154,33 +166,18 @@ async function fits(t, sizes) {
       await p.keyboard.press("ArrowDown");
     }
     await p.waitForTimeout(500);
-    const ring = await p.evaluate(() => {
-      const e = document.querySelector(".handle");
-      const c = e.getBoundingClientRect();
-      const shown = !/, 0\)$|transparent/.test(getComputedStyle(e).outlineColor);
-      return (
-        shown &&
-        [...document.querySelectorAll(".gauge p")].some((q) => {
-          // 段落の箱は字より広いので、字そのものの場所を測る
-          const words = document.createRange();
-          words.selectNodeContents(q);
-          const b = words.getBoundingClientRect();
-          const x = c.left + c.width / 2;
-          const y = c.top + c.height / 2;
-          const near = Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom));
-          return b.width > 0 && near < c.width / 2 + 6;
-        })
-      );
-    });
-    if (ring) {
-      t.fail(`${w}x${h} 選択の輪が、高さの表示にかかる`);
-    }
-    await check("読む", [".letter .text p", ".letter button", ".gauge"]);
+    await check("読む", [".card h2", ".card p", ".card button"]);
     await p.close();
   }
 }
 
 const y = (p) => p.evaluate(() => scrollY);
+/** いつ押しても変わらない部分: 題と、落ちかたと形の文 */
+const storyOf = async (p) =>
+  (await p.locator(".card h2, .card > p:not(.touch)").allInnerTexts()).join("").replaceAll(/[\u200B\u2060]/g, "");
+/** 文の中の高度 */
+const metres = (text) => Number(/([\d,]+)m/.exec(text)?.[1].replaceAll(",", ""));
+const atEnd = (p) => p.evaluate(() => scrollY >= document.documentElement.scrollHeight - innerHeight - 2);
 const height = async (p) => Number((await steps.text(p, ".number b")).replaceAll(",", ""));
 
 const walks = {
@@ -192,16 +189,26 @@ const walks = {
     ok((await steps.text(p, ".where")).includes(above("東京")), "場所の名");
     await t.shot(p, "opened");
   },
-  async 開くと枝が出るまで滑り落ちて本物の速さになる(t) {
-    const p = await t.open({ motion: true, sky: "nagaoka", w: 800, h: 560 });
-    await p.waitForFunction(() => scrollY > 200, null, { timeout: 15_000 });
-    await p.locator(".hint.on").waitFor({ timeout: 20_000 });
-    await p.waitForTimeout(9000);
+  async 触れずに見ていると地上に着く(t) {
+    const p = await t.open({ motion: true, sky: "nagaoka", w: 390, h: 640 });
+    const began = await height(p);
+    await p.waitForTimeout(6000);
+    const early = began - (await height(p));
+    ok(early > 200, `はじめの 6 秒で ${early}m しか落ちない`);
+    await p.waitForFunction(() => document.querySelector("main.landed"), null, { timeout: 110_000 });
+    await p.waitForTimeout(2500);
+    ok(await atEnd(p), "着いたのに、ページが終わりにない");
+  },
+  async 触れたあとはゆっくり落ちつづける(t) {
+    const p = await t.open({ motion: true, sky: "nagaoka", w: 390, h: 640 });
+    await p.mouse.move(200, 100);
+    await p.mouse.wheel(0, 300);
+    await p.waitForTimeout(3000);
     const from = [await height(p), await p.evaluate(() => performance.now())];
-    await p.waitForTimeout(12_000);
+    await p.waitForTimeout(8000);
     const speed = (from[0] - (await height(p))) / (((await p.evaluate(() => performance.now())) - from[1]) / 1000);
     t.note(`${speed.toFixed(2)}m/s`);
-    ok(speed > 0.45 && speed < 0.75, `本物の速さ（秒速 0.6m）ではない ${speed}`);
+    ok(speed > 3 && speed < 6.5, `秒速 4.8m ではない ${speed}`);
   },
   async 手を離すとすべてが同時に静まる(t) {
     const p = await t.open({ motion: true, sky: "nagaoka", w: 800, h: 560 });
@@ -210,15 +217,12 @@ const walks = {
       await p.mouse.wheel(0, 220);
       await p.waitForTimeout(40);
     }
-    const seen = [];
-    for (let i = 0; i < 8; i++) {
-      seen.push([await y(p), await height(p)]);
-      await p.waitForTimeout(500);
-    }
-    t.note(JSON.stringify(seen.map(([v]) => v)));
-    // 一秒もすれば、残るのは毎秒数 px の落下だけ
-    ok(seen[7][0] - seen[3][0] < 20, `まだ速い ${seen}`);
-    ok(seen[7][0] >= seen[3][0], "後戻りした");
+    await p.waitForTimeout(1500);
+    const a = await height(p);
+    await p.waitForTimeout(2000);
+    const fell = a - (await height(p));
+    t.note(`${fell}m`);
+    ok(fell >= 0 && fell < 20, `まだ速い ${fell}`);
   },
   async 描く回数が増えつづけない(t) {
     const p = await t.open({ motion: true, sky: "nagaoka", w: 700, h: 500, init: counted });
@@ -241,7 +245,7 @@ const walks = {
     t.note(per);
     ok(per < 1.5, `一回の更新で ${per} 回描いている`);
   },
-  async 途中で止めると手紙まで静かに着く(t) {
+  async 着地の途中で止めても静かに着く(t) {
     const p = await t.open({ motion: true, sky: "nagaoka", hour: 120, w: 1000, h: 640 });
     await steps.at(p, 1);
     await p.mouse.move(900, 100);
@@ -249,41 +253,35 @@ const walks = {
     await p.waitForFunction(() => scrollY >= document.documentElement.scrollHeight - innerHeight - 2, null, {
       timeout: 40_000,
     });
-    // 一度だけ、年輪の読み方を見せる
-    await p.waitForFunction(() => document.querySelector("main.reading"), null, { timeout: 15_000 });
-    await t.shot(p, "demonstrate");
-    await p.waitForFunction(() => !document.querySelector("main.reading"), null, { timeout: 25_000 });
   },
   async 読む(t) {
     const p = await t.open({ sky: "nagaoka", hour: 120 });
-    await steps.at(p, 2, 1500);
-    await p.waitForSelector(".touch:not(.gone)");
+    await steps.rest(p);
+    eq(await steps.text(p, ".touch"), ja.letter.hint, "触れかたの説明");
     const b = await p.locator(".handle").boundingBox();
     const c = [b.x + b.width / 2, b.y + b.height / 2];
     await p.mouse.move(c[0] + 8, c[1]);
-    await p.waitForTimeout(400);
-    const inner = await height(p);
-    eq(await p.locator("main.reading").count(), 1, "触れても読めない");
-    ok(like(ja.reading.line).test(await steps.text(p, ".air")), "凍った温度");
-    eq((await p.locator(".text p.dim").count()) > 0, true, "手紙の行が選ばれない");
+    await steps.reading(p);
+    const inner = metres(await steps.text(p, ".touch"));
     await p.mouse.move(c[0] + 52, c[1] + 14);
     await p.waitForTimeout(400);
     await t.shot(p, "reading");
-    ok(inner > (await height(p)), "内側ほど高いはず");
+    ok(inner > metres(await steps.text(p, ".touch")), "内側ほど高いはず");
     await p.mouse.move(c[0], c[1] - b.height);
-    await p.waitForFunction(() => !document.querySelector("main.reading"), null, { timeout: 5000 });
+    await steps.reading(p, false);
   },
   async 指で読む(t) {
-    const p = await t.open({ sky: "nagaoka", hour: 120, w: 390, h: 844, touch: true });
-    await steps.at(p, 2, 1500);
-    await p.waitForSelector(".touch:not(.gone)");
+    const p = await t.open({ sky: "nagaoka", hour: 120, w: 390, h: 664, touch: true });
+    await steps.rest(p);
     const b = await p.locator(".handle").boundingBox();
     await p.touchscreen.tap(b.x + b.width / 2 + 6, b.y + b.height / 2);
-    await p.waitForTimeout(500);
-    eq(await p.locator("main.reading").count(), 1, "指で触れても読めない");
+    await steps.reading(p);
     await t.shot(p, "touch-reading");
-    await p.waitForTimeout(2200);
-    eq(await p.locator("main.reading").count(), 0, "離しても残る");
+    await p.waitForTimeout(1500);
+    // 指を離しても、ほかの所に触れるまでは残る
+    await steps.reading(p);
+    await p.touchscreen.tap(10, b.y + b.height / 2);
+    await steps.reading(p, false);
   },
   async いろいろな土地(t) {
     for (const [n, lat, lon] of [
@@ -300,16 +298,17 @@ const walks = {
       await p.close();
     }
   },
-  async 標本箱(t) {
+  async 保存した結晶(t) {
     const p = await t.open({ sky: "nagaoka", hour: 120, motion: true });
     await p.locator("nav a").click();
-    await p.getByText(ja.box.empty[0]).waitFor();
+    await p.getByRole("heading", { name: ja.box.empty[0] }).waitFor();
     await t.shot(p, "box-empty");
-    await p.goBack();
+    // 戻ると、見ていた日時に戻る
+    const when = async () => (await steps.when(p)).replace("2026年", "");
+    await p.getByRole("link", { name: ja.box.back }).click();
     await steps.ready(p);
-    await steps.hour(p, 120);
-    await steps.ready(p);
-    const letter = await p.locator(".letter .text").innerText();
+    ok((await when()).includes("12月30日"), `見ていた日時に戻らない ${await when()}`);
+    const letter = await storyOf(p);
     await steps.at(p, 2);
     const b = p.locator(".acts .capsule").first();
     await b.click();
@@ -327,9 +326,15 @@ const walks = {
     eq(await one.count(), 1, "標本の数");
     await p.waitForTimeout(900);
     await t.shot(p, "box-one");
+    await p.getByRole("link", { name: ja.box.back }).click();
+    await steps.ready(p);
+    await p.waitForTimeout(500);
+    ok(await atEnd(p), "地上から開いたのに、上空へ戻った");
+    await p.locator("nav a").click();
+    await one.first().waitFor();
     await one.click();
     await steps.ready(p);
-    eq(await p.locator(".letter .text").innerText(), letter, "標本の手紙が違う");
+    eq(await storyOf(p), letter, "標本の手紙が違う");
     eq(await p.getByText(ja.status.received).count(), 0, "自分の標本を、届いた空と言っている");
     await steps.at(p, 2);
     eq(await p.locator(".acts .capsule").first().getAttribute("aria-pressed"), "true", "開いた標本が収めた印でない");
@@ -337,7 +342,7 @@ const walks = {
     await steps.ready(p);
     ok((await steps.text(p, ".where")).includes(above("東京")), "いまいる場所へ戻らない");
   },
-  async 標本がたくさん(t) {
+  async 結晶をたくさん保存する(t) {
     const p = await t.open({ sky: "nagaoka", hour: 120 });
     await steps.at(p, 2);
     await p.locator(".acts .capsule").first().click();
@@ -373,14 +378,14 @@ const walks = {
   },
   async 送る(t) {
     const p = await t.open({ sky: "nagaoka", hour: 120, permissions: ["clipboard-read", "clipboard-write"] });
-    const letter = await p.locator(".letter .text").innerText();
+    const letter = await storyOf(p);
     await steps.at(p, 2);
     await p.getByRole("button", { name: ja.tools.send }).click();
-    await p.getByText(ja.notice.copied).waitFor();
+    await p.getByRole("button", { name: ja.tools.copied }).waitFor();
     await t.shot(p, "copied");
     const url = await p.evaluate(() => navigator.clipboard.readText());
     const q = await t.open({ url, mock: { status: 500 } });
-    eq(await q.locator(".letter .text").innerText(), letter, "届いた空の手紙が違う");
+    eq(await storyOf(q), letter, "届いた空の手紙が違う");
     ok((await steps.text(q, ".where")).includes(ja.status.received), "届いた空の印");
     await t.shot(q, "received");
     const broken = await t.open({ url: url.slice(0, -6), raw: true });
@@ -390,7 +395,7 @@ const walks = {
     const from = await t.open({ sky: "nagaoka", hour: 120, permissions: ["clipboard-read", "clipboard-write"] });
     await steps.at(from, 2);
     await from.getByRole("button", { name: ja.tools.send }).click();
-    await from.getByText(ja.notice.copied).waitFor();
+    await from.getByRole("button", { name: ja.tools.copied }).waitFor();
     const url = await from.evaluate(() => navigator.clipboard.readText());
     // 前に選んだ場所を覚えていても、許されれば本当にいまいる場所へ行く
     const p = await t.open({ permissions: ["geolocation"], geolocation: { latitude: 35.1709, longitude: 136.8815 } });
@@ -402,7 +407,7 @@ const walks = {
     await steps.ready(p);
     await steps.at(p, 2);
     await p.getByRole("button", { name: ja.letter.home }).click();
-    await p.getByRole("heading", { name: above(ja.places.near.replace("{name}", "名古屋")) }).waitFor();
+    await p.getByRole("heading", { name: like(above(ja.places.near)) }).waitFor();
     // 断られたら、わけを伝えて、時間帯からの推定だと示す
     const q = await t.open({ url });
     await steps.at(q, 2);
@@ -490,7 +495,7 @@ const walks = {
     const n = await t.open({ permissions: ["geolocation"], geolocation: { latitude: 35.1709, longitude: 136.8815 } });
     await n.locator(".where").click();
     await n.getByRole("button", { name: ja.places.locate }).click();
-    const nagoya = above(ja.places.near.replace("{name}", "名古屋"));
+    const nagoya = /名古屋.*付近/;
     await n.getByRole("heading", { name: nagoya }).waitFor();
     await steps.ready(n);
     await n.waitForTimeout(500);
@@ -499,7 +504,7 @@ const walks = {
   async 日付を選ぶ(t) {
     const p = await t.open({});
     await p.locator(".where").click();
-    ok(!/\d年/.test(await p.locator(".week p").innerText()), "今年の空に年が付いている");
+    ok(!/\d年/.test(await p.locator(".week .hour p").innerText()), "今年の空に年が付いている");
     await p.getByLabel(ja.places.date).fill("2024-01-20");
     await p.waitForTimeout(1500);
     ok(
@@ -512,7 +517,7 @@ const walks = {
     ok(day.startsWith("2024年1月20日"), `選んだ日ではない ${day}`);
     await p.locator(".where").click();
     await p.waitForTimeout(500);
-    ok((await p.locator(".week p").innerText()).includes("2024年"), "過去の空に年がない");
+    ok((await p.locator(".week .hour p").innerText()).includes("2024年"), "過去の空に年がない");
     await t.shot(p, "past-date");
     await p.getByRole("button", { name: ja.places.dateReset }).click();
     await p.waitForFunction(() => !document.querySelector(".moment")?.innerText.includes("2024"));
@@ -540,7 +545,7 @@ const walks = {
     });
     await steps.at(from, 2);
     await from.getByRole("button", { name: ja.tools.send }).click();
-    await from.getByText(ja.notice.copied).waitFor();
+    await from.getByRole("button", { name: ja.tools.copied }).waitFor();
     const url = await from.evaluate(() => navigator.clipboard.readText());
     const p = await t.open({ url });
     await p.locator(".where").click();
@@ -563,7 +568,7 @@ const walks = {
     await p.waitForFunction((want) => document.title === want, above("札幌"));
     t.note(await p.title());
   },
-  async 標本箱を開けない(t) {
+  async 保存した結晶を開けない(t) {
     const p = await t.open({
       url: `${base}box`,
       raw: true,
@@ -576,11 +581,11 @@ const walks = {
       },
     });
     await p.getByText(ja.box.failed).waitFor();
-    eq(await p.getByText(ja.box.empty[0]).count(), 0, "読めないのに、ないと言っている");
+    eq(await p.getByRole("heading", { name: ja.box.empty[0] }).count(), 0, "読めないのに、ないと言っている");
     await t.shot(p, "box-failed");
     await p.evaluate(() => window.heal_());
     await p.getByRole("button", { name: ja.failed.retry }).click();
-    await p.getByText(ja.box.empty[0]).waitFor();
+    await p.getByRole("heading", { name: ja.box.empty[0] }).waitFor();
   },
   async 音(t) {
     const p = await t.open({ sky: "nagaoka" });
@@ -592,20 +597,20 @@ const walks = {
   },
   async 空が届かない(t) {
     const p = await t.open({ mock: { status: 500 }, raw: true });
-    await p.getByText(ja.failed.title).waitFor({ timeout: 20_000 });
+    await p.getByRole("heading", { name: ja.failed.title }).waitFor({ timeout: 20_000 });
     await p.waitForTimeout(400);
     await t.shot(p, "failed");
-    await p.locator(".failed button").nth(1).click();
+    await p.locator(".failed .shelf button").first().click();
     await steps.ready(p);
     ok((await steps.text(p, ".where")).includes(ja.status.bundled), "見本の空なのに、そう言っていない");
     const m = await t.open({ mock: { status: 500 }, raw: true, w: 390, h: 844, touch: true });
-    await m.getByText(ja.failed.title).waitFor({ timeout: 20_000 });
+    await m.getByRole("heading", { name: ja.failed.title }).waitFor({ timeout: 20_000 });
     await t.shot(m, "failed-mobile");
   },
   async 壊れた返事(t) {
     for (const body of ["", "{}", "[1,2", '{"hourly":{"time":[]}}', '{"hourly":{"time":[1766620800,1766624400]}}']) {
       const p = await t.open({ mock: { body }, raw: true, w: 700, h: 500 });
-      await p.getByText(ja.failed.title).waitFor({ timeout: 20_000 });
+      await p.getByRole("heading", { name: ja.failed.title }).waitFor({ timeout: 20_000 });
       await p.close();
     }
   },
@@ -652,7 +657,7 @@ const walks = {
   async キーボード(t) {
     const p = await t.open({ sky: "nagaoka", hour: 120 });
     const names = [];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 11; i++) {
       await p.keyboard.press("Tab");
       names.push(
         await p.evaluate(() => {
@@ -679,9 +684,9 @@ const walks = {
     await p.keyboard.press("Enter");
     await p.locator("dialog[open]").waitFor();
     await p.locator(".strip input").focus();
-    const before = await steps.text(p, ".week p");
+    const before = await steps.text(p, ".week .hour p");
     await p.keyboard.press("ArrowRight");
-    ok(before !== (await steps.text(p, ".week p")), "矢印で時刻が動かない");
+    ok(before !== (await steps.text(p, ".week .hour p")), "矢印で時刻が動かない");
     await p.keyboard.press("Escape");
     await p.waitForTimeout(200);
     eq(await p.locator("dialog[open]").count(), 0, "Esc で閉じない");
@@ -725,7 +730,7 @@ const walks = {
       await p.waitForTimeout(200);
       await p.locator("nav a").click();
       await p.locator("li").waitFor();
-      await run("標本箱");
+      await run("保存した結晶");
     }
   },
   縦長の大きさ: (t) =>
@@ -800,7 +805,8 @@ const walks = {
     await p.waitForTimeout(500);
     const fell = from - (await height(p));
     t.note(`10分で ${fell}m`);
-    ok(fell > 330 && fell < 420, `10分で落ちた高さ ${fell}`);
+    // 秒速 4.8m。10 分あれば、落下の終わりまで届く
+    ok(fell > 1500, `10分で落ちた高さ ${fell}`);
   },
   async 記憶量(t) {
     const p = await t.open({ w: 600, h: 500, sky: "nagaoka" });
@@ -812,7 +818,7 @@ const walks = {
     await p.locator(".where").click();
     const turn = async (n) => {
       for (let i = 0; i < n; i++) {
-        await p.locator(".strip input").fill(String(20 + ((i * 7) % 150)));
+        await p.locator(".strip input").fill(String((i * 7) % 24));
         await p.waitForTimeout(260);
       }
     };
@@ -836,7 +842,7 @@ const walks = {
           all[(i * 7) % all.length]?.click();
           const r = document.querySelector(".strip input");
           if (r && i % 3 === 0) {
-            r.value = (i * 37) % 192;
+            r.value = (i * 7) % 24;
             r.dispatchEvent(new Event("input", { bubbles: true }));
           }
           scrollTo(0, (i * 997) % 6000);
@@ -868,11 +874,12 @@ const walks = {
     const faces = await p.evaluate(() => [...document.fonts].map((f) => f.status));
     ok(faces.filter((x) => x === "loaded").length >= 2 && !faces.includes("error"), "書体が控えられていない");
     await p.locator("nav a").click();
-    await p.getByText(ja.box.empty[0]).waitFor();
+    await p.getByRole("heading", { name: ja.box.empty[0] }).waitFor();
   },
   async 雪のない空(t) {
     const p = await t.open({ sky: "tokyo", hour: 60 });
-    ok((await p.locator(".letter .text").innerText()).includes(ja.letter.noSnow[0]), "雪のない空の手紙");
+    ok((await storyOf(p)).includes(ja.letter.title.none), "雪のない時刻の文");
+    eq(await p.locator(".shelf button").count(), 3, "見本の数");
     eq(await p.locator(".acts").count(), 0, "ないものを収めようとしている");
     await steps.at(p, 2);
     await t.shot(p, "none-land");
@@ -885,21 +892,19 @@ const walks = {
       ["nagaoka", 132, "gone"],
     ]) {
       const p = await t.open({ sky, hour });
-      ok(like(ja.letter.ending[ending][1]).test(await p.locator(".letter .text").innerText()), ending);
+      ok((await storyOf(p)).includes(ja.letter.title[ending]), ending);
       for (const f of [0.4, 0.9, 2]) {
         await steps.at(p, f);
         const left = await p.evaluate(() => document.querySelector(".gauge")?.innerText ?? "");
         ok(!like(ja.falling.remaining).test(left), `雪では着かないのに、着くまでの時間を言う ${left}`);
         await t.shot(p, `${ending}-${f}`);
       }
-      if (ending === "rain") {
-        // 融けて着いた雪も、着いたあとは触れて読める
-        await steps.rest(p);
-        const c = await p.locator(".handle").boundingBox();
-        await p.mouse.move(c.x + c.width / 2 - 40, c.y + c.height / 2);
-        await p.mouse.move(c.x + c.width / 2, c.y + c.height / 2, { steps: 4 });
-        await p.locator("main.reading").waitFor();
-      }
+      // 消えたあとも、いちばん大きかったときの結晶に触れて読める
+      await steps.rest(p);
+      const c = await p.locator(".handle").boundingBox();
+      await p.mouse.move(c.x + c.width / 2 - 40, c.y + c.height / 2);
+      await p.mouse.move(c.x + c.width / 2, c.y + c.height / 2, { steps: 4 });
+      await steps.reading(p);
       await p.close();
     }
   },

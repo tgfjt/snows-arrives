@@ -40,6 +40,8 @@
   let place = $state<Place | null>(null);
   let guessed = $state(false);
   let date = $state("");
+  /** 人が時刻を選んだか。選んだなら、場所を替えても同じ日時の空を開く */
+  let timed = false;
   let week = $state.raw<SkyWeek | null>(null);
   let stale = $state(false);
   /** 読み込みなおしても、また失敗したか */
@@ -105,26 +107,19 @@
     const words = parcel ? fullMomentWord(at) : momentIn(at, thisYear);
     return ahead ? t("header.forecast", { moment: words }) : words;
   });
-  const said = $derived(fate ? story(fate) : null);
+  const said = $derived(fate ? story(fate, sky?.levels) : null);
   const code = $derived(sky ? pack({ sky, seed }) : "");
   const worth = (f: Fate | null): boolean => f !== null && f.ending !== "none" && f.size > 0.45;
   const nextSnow = $derived.by(() => {
     const from = Math.max(index, nowIndex);
     const good = (f: Fate | null) => f !== null && (f.ending === "snow" || f.ending === "sleet") && f.size > 0.4;
-    let i = from + 1;
-    // いま見ている雪がやむまで飛ばし、次の雪雲の始まりを指す
-    while (i < fates.length && good(fates[i]) && good(fates[from])) {
-      i++;
-    }
+    // 降りつづいているあいだは、空気が変わって違う結晶になる 6 時間あとを指す
+    let i = from + (good(fates[from]) ? 6 : 1);
     while (i < fates.length && !good(fates[i])) {
       i++;
     }
     return i < fates.length ? i : -1;
   });
-  /** 地上に届く雪がこの先になければ、途中で消えても、結晶のできる時刻へ */
-  const nextAny = $derived(
-    nextSnow >= 0 ? nextSnow : fates.findIndex((f, i) => i > Math.max(index + (empty ? 0 : 3), nowIndex) && worth(f)),
-  );
   /** 結晶ができたところで出す、いちばんはじめの文。どこの、いつの、何を見ているのかを言う */
   const opening = $derived.by(() => {
     if (!at || !fate || fate.ending === "none") {
@@ -141,10 +136,10 @@
     return t(ahead ? "opening.forecast" : "opening.past", values);
   });
   const nextTime = $derived.by(() => {
-    if (!week || !place || nextAny < 0) {
+    if (!week || !place || nextSnow < 0) {
       return "";
     }
-    const unix = (week.start + nextAny) * 3600;
+    const unix = (week.start + nextSnow) * 3600;
     return inSentence(local(unix, offsetOf(place.tz, unix)), thisYear);
   });
   /** 題の下に添える、この空の素性 */
@@ -236,6 +231,8 @@
   let greeting = $state(false);
   /** 途中で消えたか融けた結晶の、いちばん大きかったときの姿を見せているか */
   let peak = $state(false);
+  /** 消えたところから、さかのぼった割合。時間に比例する値と、動きに使う値 */
+  let rewound = 0;
   let peakGlow = 0;
   const intro = $derived(fate !== null && fate.ending !== "none" && (greeting || altitude > fate.birth - span * 0.02));
   /** 共有のリンクをコピーした直後か */
@@ -253,7 +250,7 @@
       return "";
     }
     const values = { height: metres(shownHeight), temp: degrees(air.t) };
-    return growing
+    return growing || reading !== null
       ? t("reading.spoken", values)
       : t("falling.spoken", { ...values, layer: layerLine(fate, shownHeight) });
   });
@@ -266,9 +263,7 @@
       return peak || whole ? t("letter.hint") : "";
     }
     const values = { height: round(readHeight).toLocaleString(locale), temp: signed(air.t, 0) };
-    return growing
-      ? t("letter.reading", values)
-      : t("letter.readingLayer", { ...values, layer: layerLine(fate, readHeight) });
+    return t("letter.reading", values);
   });
   /** 字が雪の上に載るか。背の低い画面では、結晶の横の空に載る */
   const beside = $derived(H <= 560 && W > H);
@@ -393,7 +388,7 @@
     rest = { x: W * 0.5, y: from + room * 0.5, r };
   }
   /** 着いたとき、積もった雪の縁がある縦の位置。結晶の下の端が、少しだけ沈む */
-  const crest = (): number => (beside ? H - 12 : rest.y + rest.r * 0.79);
+  const crest = (): number => (beside ? H - 12 : rest.y + rest.r * 0.7);
 
   /** 高さ h まで落ちたときの、結晶のいちばん大きかった半径（格子の目の数） */
   const cellsAt = (h: number): number =>
@@ -416,7 +411,7 @@
     }
     // 狭い画面では、題と計器のあいだに収める
     const room = H - 84 - 236;
-    const full = small ? Math.min(W * 0.39, room * 0.48) : Math.min(W * 0.36, H * 0.38);
+    const full = small ? Math.min(W * 0.355, room * 0.48) : Math.min(W * 0.36, H * 0.38);
     const u = empty ? 1 : (fallPx ? Math.min(1, Math.max(0, fall.pos / fallPx)) : 0) * reach;
     const land = zoneAt(fall.pos);
     const cy = small ? 84 + room * 0.5 : H * 0.48;
@@ -434,10 +429,11 @@
           ? Math.min(1, Math.max(0, (fate.meltAt + DZ - h) / (fate.meltAt + DZ - fate.rainAt)))
           : (stepAt(fate, h)?.melt ?? 0);
       if (lost()) {
-        // 消えたか融けた結晶は、いちばん大きかったときの姿をもう一度見せる
-        cells += (fullCells * 1.01 - cells) * (land > 0.16 ? 1 : 0);
-        radius *= 1 - 0.22 * (1 - peakGlow) * (land > 0.16 ? 1 : 0);
-        melt = peak ? 0 : melt;
+        // 消えたか融けた結晶は、時間をさかのぼって、いちばん大きかったときの姿に戻る
+        const back = land > 0.16;
+        cells = back ? fullCells * 1.01 : cells;
+        radius *= back ? 1 - 0.12 * (1 - peakGlow) : 1;
+        melt = back && peak ? melt * (1 - peakGlow) : melt;
       } else {
         // 触れて読むあいだは、あとで痩せて消えた枝まで収まるように引く
         // みぞれは、角の取れたぬれた姿で着く
@@ -542,7 +538,8 @@
       readU += (reading - readU) * (1 - Math.exp(-dt / (readGlow < 0.2 ? 0.001 : 0.06)));
     }
     const push = choosing && (sheet || W > 900) ? 1 : 0;
-    peakGlow += ((peak ? 1 : 0) - peakGlow) * (1 - Math.exp(-dt / (still ? 0.001 : 0.6)));
+    rewound = peak ? Math.min(1, rewound + (still ? 1 : Math.min(0.4, raw / 1000) / 2.6)) : 0;
+    peakGlow = easeBoth(rewound);
     aside += (push - aside) * (1 - Math.exp(-dt / (still ? 0.001 : 0.16)));
     // 着いた姿から見せるときは、育ちきるまで待つ。途中の小さな結晶を見せない
     const there0 = empty || (grid !== null && (grown || v.land < 0.5));
@@ -570,7 +567,7 @@
     if (Math.abs(spot.x - v.cx) + Math.abs(spot.y - v.cy) + Math.abs(spot.r - v.radius) > 0.5) {
       spot = { x: v.cx, y: v.cy, r: v.radius };
     }
-    calm = idle && !glide && !auto;
+    calm = !glide && (reading !== null || landed > 0.97 || (idle && !(auto && now - auto.start < 4500)));
     colourText(v);
     draw(v);
     if (bell && fallPx) {
@@ -584,8 +581,8 @@
 
     // 重い端末では解像度を下げて滑らかさを守る
     slow = raw > 26 && raw < 2000 && !rested && !calm ? slow + raw / 26 : Math.max(0, slow - 0.5);
-    if (slow > 28 && quality > 0.4) {
-      quality = Math.max(0.4, quality * 0.7);
+    if (slow > 28 && quality > 0.6) {
+      quality = Math.max(0.6, quality * 0.8);
       slow = 0;
     }
 
@@ -675,15 +672,20 @@
       const dy = Number(p.dataset.h) * -perMetre + h * perMetre - 10;
       const wide = Math.sqrt(Math.max(0, (v.radius * 1.06) ** 2 - Math.max(0, Math.abs(dy) - 10) ** 2));
       p.classList.toggle("behind", v.cx + wide > W - 76);
+      // 上と下の端では、薄れた数字を残さず、はっきり消す
+      const y = v.cy + dy;
+      p.classList.toggle("off", y < 100 || y > H - (small ? 336 : 130));
     }
   }
 
   /** 画面のまわりも、いまの空の色にする */
   let painted = "";
+  /** 消えた結晶の、いちばん大きかった高さ */
+  let gaze = 0;
   function colourText(v: View) {
     const u = v.u + (readU - v.u) * readGlow;
     // ブラウザの枠と、端まで引いたときに見える下地も、いまの空の色にする
-    const now = css(colourAt(shownStrip, u, 0.06));
+    const now = css(colourAt(shownStrip, u + (gaze - u) * peakGlow, 0.06));
     if (now !== painted) {
       painted = now;
       document.documentElement.style.background = now;
@@ -701,11 +703,13 @@
       }
       return;
     }
-    // 消えた結晶は、いた所にうっすらと跡だけを残す。雨粒は、雨粒のまま見せる
+    // 消えた結晶は、小さなかけらから育ちなおす。雨粒は、凍って結晶に戻る
     const gone = lost() ? smooth(0.18, 0.7, v.land) : 0;
-    const trace = fate?.ending === "gone" ? 0.13 + 0.87 * peakGlow : 1;
+    const trace = fate?.ending === "gone" ? smooth(0.02, 0.3, peakGlow) : 1;
     const biggest = lastWhole();
-    const born = gone > 0.01 ? biggest : Math.min(Math.max(v.u, (DZ / span) * 1.6), 1);
+    const end = fate?.goneAt === null || !fate ? biggest : (fate.top - fate.goneAt) / span;
+    gaze = biggest;
+    const born = gone > 0.01 ? end + (biggest - end) * peakGlow : Math.min(Math.max(v.u, (DZ / span) * 1.6), 1);
     // 触れたら、触れた高さより後にできた部分だけを薄くする。着いたあとは、痩せて消えた枝も戻す
     const until = !fate && farewell ? farewell.now : v.land > 0.5 ? born + (biggest - born) * readGlow : born;
     farewell = fate ? { ...v, now: until } : farewell;
@@ -717,8 +721,8 @@
       radius: v.radius,
       cells: v.cells,
       spin: fall.spin,
-      // 途中で消えたあとは、結晶のいた空から地上のほうへ目を移す
-      at: v.u + (readU - v.u) * readGlow * (lost() ? 0 : 1) + (1 - v.u) * (lost() ? v.land : 0),
+      // 途中で消えたあとは、地上のほうへ目を移し、さかのぼるときに、結晶がいちばん大きかった雲の中へ戻る
+      at: lost() ? (v.u + (1 - v.u) * v.land) * (1 - peakGlow) + biggest * peakGlow : v.u + (readU - v.u) * readGlow,
       now: until,
       flow: fall.flow,
       streak: Math.min(1.4, Math.abs(fall.v) / 2400),
@@ -731,8 +735,8 @@
       dawn,
       spark: still ? 0 : (performance.now() - vanished) / 1900,
       ground: snowy ? crest() + run - fall.pos : 9e4,
-      sun: [W * 0.76, H * 0.27, empty ? smooth(-7, 2, sun) * clear : 0],
-      hill: empty ? 2.05 : reach < 1 ? 1.62 * smooth(0.1, 1, v.land) : smooth(0.62, 1, v.u),
+      sun: [W * 0.76, Math.min(H * 0.27, (72 + ink.y) / 2), empty && ink.y > 170 ? smooth(-7, 2, sun) * clear : 0],
+      hill: empty ? 2.05 : reach < 1 ? 1.62 * smooth(0.1, 1, v.land) * (1 - peakGlow) : smooth(0.62, 1, v.u),
       puff: still || !snowy ? 0 : (performance.now() - landAt) / 1700,
       text: words(),
       alive:
@@ -979,6 +983,7 @@
     planted = "";
     hinting = false;
     peak = false;
+    rewound = 0;
     peakGlow = 0;
     clock = Date.now() / 1000;
     jumpTo(0);
@@ -1062,8 +1067,11 @@
         seed = back.seed;
         phase = "ready";
         start();
-        await tick();
-        jumpTo(back.u * run);
+        again = false;
+        if (back.u > 0) {
+          await tick();
+          jumpTo(back.u * run);
+        }
         return;
       }
       index = day ? firstOf(0, 24) : exact ? nowIndex : firstSnow(got.week);
@@ -1145,6 +1153,7 @@
       const p = await locatePlace();
       if (was === asking) {
         date = "";
+        timed = false;
         choose(p);
       }
     } catch (error) {
@@ -1158,6 +1167,7 @@
   }
   /** 日付を選びなおす。届いた空や見本を見ているなら、その場所の別の日へ行く */
   async function openDay(day: string) {
+    timed = false;
     const from = parcel;
     const p = from ? await placeOf(from) : place;
     if (p && parcel === from) {
@@ -1173,7 +1183,8 @@
     } catch {
       // 覚えられないだけで、落ちることはできる
     }
-    void openSky(p, date);
+    const hour = timed && week ? week.start + index : null;
+    void openSky(p, date, false, hour === null ? null : { hash: "", place: p, date, hour, seed: 1, u: 0 });
   }
   /** 時刻を替えるときに引きつぐ、落ちた割合。雪のない空では、その前の値を覚えておく */
   let fallen = 0;
@@ -1189,6 +1200,7 @@
     }
     keep = fallen;
     index = i;
+    timed = true;
   }
   function jump(i: number) {
     seed = 1;
@@ -1301,7 +1313,12 @@
     const born = (fate.top - fate.birth) / span;
     const top = landed > 0.5 ? lastIce() : Math.min(fall.pos / fallPx, 1) * reach;
     const from = reading ?? (move > 0 ? born : top);
-    reading = Math.min(top, Math.max(born, from + (move * 100) / span));
+    let to = from;
+    do {
+      to += (move * 100) / span;
+      // 伸びていない高さは飛ばす
+    } while (to > born && to < top && !growsAt(fate, fate.top - to * span));
+    reading = Math.min(top, Math.max(born, to));
     wake();
   }
 
@@ -1743,11 +1760,9 @@
         heading: [heading, moment, status].filter(Boolean).join(" "),
       })}
     >
-      <h1 class={{ long: heading.length > 7 }}>
-        {heading}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 4.5 3.5 3.5 3.5-3.5" /></svg>
-      </h1>
+      <h1 class={{ long: heading.length > 7 }}>{heading}{@render down()}</h1>
       <span class="moment">
-        {#if moment}<span>{moment}</span>{/if}
+        {#if moment}<span class="time">{moment}{@render down()}</span>{/if}
         {#if status}<span class="status">{status}</span>{/if}
       </span>
     </button>
@@ -1871,10 +1886,10 @@
               disabled={!grown}
               onclick={() => void keepIt()}
             >
-              {#if kept}
+              {#if kept && origin !== "box"}
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12.5 4 4 8-9" /></svg>
               {/if}
-              {t(kept ? "tools.kept" : "tools.keep")}
+              {t(!kept ? "tools.keep" : origin === "box" ? "tools.remove" : "tools.kept")}
             </button>
             <button class="capsule" onclick={() => void send()}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -1890,15 +1905,16 @@
               <b>{t(locating ? "places.locating" : "letter.home")}</b>{@render go()}
             </button>
           {:else}
-            {#if nextAny >= 0}
-              <button onclick={() => jump(nextAny)}>
+            {#if nextSnow >= 0}
+              <button onclick={() => jump(nextSnow)}>
                 <b>{t("letter.nextSnow")}</b>{@render go()}
-                <span>{t("letter.nextFrom", { time: nextTime })}</span>
+                <span>{nextTime}</span>
               </button>
             {/if}
-            {#if empty || nextAny < 0}
+            {#if empty || nextSnow < 0}
               <button disabled={seeking} onclick={() => void seek()}>
                 <b>{soft(t(seeking ? "letter.seeking" : "letter.seek"))}</b>{@render go()}
+                <span>{t("letter.seekNote")}</span>
               </button>
             {/if}
           {/if}
@@ -1936,6 +1952,9 @@
       </li>
     {/each}
   </ul>
+{/snippet}
+{#snippet down()}
+  <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 4.5 3.5 3.5 3.5-3.5" /></svg>
 {/snippet}
 {#snippet go()}
   <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m4.5 2.5 3.5 3.5-3.5 3.5" /></svg>

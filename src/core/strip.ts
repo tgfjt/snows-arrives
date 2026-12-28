@@ -32,7 +32,7 @@ const NIGHT: Tone = {
   blush: 0,
 };
 const DUSK: Tone = { zenith: [0.01, 0.03, 0.135], horizon: [0.31, 0.078, 0.125], cloud: [0.05, 0.042, 0.13], blush: 1 };
-const DAY: Tone = { zenith: [0.004, 0.03, 0.165], horizon: [0.036, 0.15, 0.4], cloud: [0.076, 0.134, 0.225], blush: 0 };
+const DAY: Tone = { zenith: [0.004, 0.04, 0.215], horizon: [0.045, 0.2, 0.52], cloud: [0.13, 0.205, 0.32], blush: 0 };
 
 function toneFor(sun: number): Tone {
   const dawn = smooth(-13, -3.5, sun);

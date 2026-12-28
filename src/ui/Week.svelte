@@ -2,7 +2,7 @@
   import type { Fate } from "../core/fate.ts";
   import { css, hourColour } from "../core/strip.ts";
   import { ending } from "../core/letter.ts";
-  import { dateWord, hourWord, local, yearWord } from "./time.ts";
+  import { dateWord, hourWord, local } from "./time.ts";
   import { soft, t } from "../text/index.ts";
 
   interface Props {
@@ -66,11 +66,25 @@
     const same = d.from + at(index).hour - at(d.from).hour;
     onpick(inside(Math.max(d.from, Math.min(d.from + d.count - 1, same))));
   }
+  /** その日にできる、いちばん大きな結晶。地上に届くものを先に選ぶ */
+  function best(d: Day): { kind: string; tall: number } {
+    const all = fates.slice(d.from, d.from + d.count).filter((f) => f !== null);
+    for (const [kind, test] of [
+      ["snow", isSnow],
+      ["wet", isSleet],
+      ["lost", isLost],
+    ] as const) {
+      const sizes = all.filter(test).map(tall);
+      if (sizes.length > 0) {
+        return { kind, tall: Math.max(...sizes) };
+      }
+    }
+    return { kind: "", tall: 0 };
+  }
   const said = $derived.by(() => {
     const f = fates[index];
     const l = at(index);
-    // now は時刻ではなく、この一週間の何番目がいまか
-    const date = `${l.year === at(now).year ? "" : yearWord(l)}${dateWord(l)}`;
+    const date = `${dateWord(l)}`;
     return {
       moment: t("date.momentWithWeekday", {
         date,
@@ -94,11 +108,7 @@
         <button aria-current={d === day ? "date" : undefined} aria-label={d.spoken} onclick={() => toDay(d)}>
           <small>{d.week}</small>
           <b>{d.date}</b>
-          <svg viewBox="0 0 {d.count} 20" preserveAspectRatio="none" aria-hidden="true">
-            <path d={heap(d.from, d.from + d.count, 20, isSnow)} />
-            <path d={heap(d.from, d.from + d.count, 20, isSleet)} class="wet" />
-            <path d={heap(d.from, d.from + d.count, 20, isLost)} opacity="0.28" />
-          </svg>
+          <i class={best(d).kind} style:height="{best(d).tall * 22}px"></i>
         </button>
       {/if}
     {/each}
@@ -116,7 +126,7 @@
     <svg viewBox="0 0 24 56" preserveAspectRatio="none" aria-hidden="true">
       <path d={heap(zero, zero + 24, 56, isSnow)} />
       <path d={heap(zero, zero + 24, 56, isSleet)} class="wet" />
-      <path d={heap(zero, zero + 24, 56, isLost)} opacity="0.28" />
+      <path d={heap(zero, zero + 24, 56, isLost)} opacity="0.4" />
     </svg>
     <i class="here" style:left="{((index - zero + 0.5) / 24) * 100}%"></i>
     <input
@@ -232,6 +242,7 @@
     box-shadow: 0 0 0 2px var(--panel);
   }
   .key {
+    font-weight: 500;
     margin: 8px 0 0;
     font-size: 15px;
     line-height: 1.7;
@@ -249,7 +260,7 @@
   }
   .key i {
     position: static;
-    width: 4px;
+    width: 6px;
     height: 14px;
     background: #fff;
   }
@@ -260,7 +271,7 @@
     fill: #7fb4ea;
   }
   .key .lost {
-    opacity: 0.28;
+    opacity: 0.4;
   }
   .days {
     display: grid;
@@ -287,11 +298,21 @@
     font-size: 18px;
     font-weight: 500;
   }
-  .days svg {
-    width: 100%;
-    height: 18px;
-    margin-top: 5px;
-    fill: currentColor;
+  .days button {
+    grid-template-rows: auto auto 26px;
+  }
+  .days i {
+    position: static;
+    align-self: end;
+    width: 12px;
+    border-radius: 2px 2px 0 0;
+    background: currentColor;
+  }
+  .days .wet {
+    background: #7fb4ea;
+  }
+  .days .lost {
+    opacity: 0.4;
   }
   .ticks {
     position: relative;

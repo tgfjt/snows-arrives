@@ -70,6 +70,7 @@
       searched = false;
       trouble = "";
       dateNote = "";
+      typing = false;
       dialog.showModal();
     } else if (!open && dialog.open) {
       dialog.close();
@@ -129,7 +130,14 @@
   {onclose}
   onclick={(e) => e.target === dialog && dialog.close()}
 >
-  <div class={["sheet", { tall: typing || searched }]}>
+  <!-- 面の高さは、指を離したあとで戻す。押しているあいだに動くと、別の所を押したことになる -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div
+    class={["sheet", { tall: typing || searched }]}
+    onclick={(e) => {
+      if (!(e.target as Element).closest("form")) typing = false;
+    }}
+  >
     <header>
       <h2 id="places-title" class="sr">{t("places.title")}</h2>
       <button class="shut" onclick={() => dialog.close()} aria-label={t("places.close")}>
@@ -148,7 +156,6 @@
           autocomplete="off"
           placeholder={t("places.searchExample")}
           onfocus={() => (typing = true)}
-          onblur={() => (typing = false)}
           value={text}
           oninput={(e) => void search(e.currentTarget.value)}
         />
@@ -273,7 +280,6 @@
     margin: 0 0 -20px;
     font-size: 15px;
     font-weight: 500;
-    opacity: 0.9;
   }
   svg {
     width: 24px;
@@ -352,7 +358,7 @@
   }
   .locate p,
   .source {
-    opacity: 0.88;
+    text-wrap: pretty;
   }
   .source a {
     color: inherit;
@@ -389,7 +395,7 @@
   }
   li span {
     font-size: 15px;
-    opacity: 0.88;
+    font-weight: 500;
   }
   /* 狭い画面では、下から出る面にして、上に空を残す */
   @media (max-width: 767px), (max-width: 900px) and (orientation: portrait) {

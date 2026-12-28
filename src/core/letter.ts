@@ -1,7 +1,9 @@
 /** 計算した結果を、人が読む文に直す。すべて計算した値からだけ書く。 */
 import type { Fate, Step } from "./fate.ts";
 import { DZ, FALL } from "./fate.ts";
-import { branching } from "./grow.ts";
+import { branching, cellsFor } from "./grow.ts";
+import { airAt } from "./sky.ts";
+import type { Sky } from "./sky.ts";
 import { locale, t } from "../text/index.ts";
 
 /** 高さは、1,000m より上では 50m、下では 10m の単位で言う */
@@ -99,9 +101,12 @@ export function layerLine(fate: Fate, h: number): string {
   }
   // 0℃より暖かい空気では、融けはじめる前でも「伸びている」とは言わない
   const kind = s.air.t > 0 ? "still" : shapeOf(fate, fate.steps.indexOf(s));
-  // 枝が見えるほど育つまでは、まだ六角の板
-  const early = (kind === "fern" || kind === "sector") && s.r < fate.size * 0.2;
-  return t(`falling.layer.${early ? "plate" : kind}`);
+  // 角が枝に伸びて見えるまでは、六角の板。そのあとは、板とは言わない
+  const early = (s.r / Math.max(fate.size / 2, 0.03)) * cellsFor(fate.size) < 15;
+  if (kind === "plate" || ((kind === "fern" || kind === "sector") && early)) {
+    return t(early ? "falling.layer.plate" : "falling.layer.wide");
+  }
+  return t(`falling.layer.${kind}`);
 }
 
 interface Span {
@@ -178,10 +183,25 @@ export interface Story {
 const plain = (h: number): string => round(h).toLocaleString(locale);
 const cold = (c: number): string => (Math.round(c) || 0).toFixed(0).replace("-", t("number.minus"));
 
+/** 0℃より冷たい空気の中で、いちばん高い湿度 % */
+function dampest(levels: Sky["levels"]): number {
+  let most = 0;
+  for (let h = 0; levels.length > 0 && h <= 12_000; h += 200) {
+    const a = airAt(levels, h);
+    most = a.t < 0 ? Math.max(most, a.rh) : most;
+  }
+  return most;
+}
+
 /** 落ちおわったあとに読む文 */
-export function story(fate: Fate): Story {
+export function story(fate: Fate, levels: Sky["levels"] = []): Story {
   if (fate.ending === "none") {
-    return { title: t("letter.title.none"), body: [t("letter.why")] };
+    const most = dampest(levels);
+    const body = [t("letter.why")];
+    if (most > 0 && most < 90) {
+      body.push(t("letter.dry", { humidity: Math.round(most) }));
+    }
+    return { title: t("letter.title.none"), body };
   }
   const end = (fate.ending === "rain" ? fate.rainAt : fate.goneAt) ?? fate.steps.at(-1)?.h ?? 0;
   const values = { height: plain(end), birth: plain(fate.birth), duration: duration((fate.birth - end) / FALL) };

@@ -51,8 +51,10 @@ export const dateWord = (l: Local): string => t("date.date", { month: l.month, d
 export const momentWord = (l: Local): string => t("date.moment", { date: dateWord(l), hour: hourWord(l) });
 export const fullMomentWord = (l: Local): string =>
   t("date.momentWithYear", { year: yearWord(l), date: dateWord(l), hour: hourWord(l) });
+/** 年を言わなくても、どの年か分かるか。年末に見る 1 月は、すぐ先の 1 月 */
+const plainYear = (l: Local, year: number): boolean => l.year === year || (l.year === year + 1 && l.month === 1);
 /** 今年でなければ、年も言う */
-export const momentIn = (l: Local, year: number): string => (l.year === year ? momentWord(l) : fullMomentWord(l));
+export const momentIn = (l: Local, year: number): string => (plainYear(l, year) ? momentWord(l) : fullMomentWord(l));
 /** 文の中に置く日時。空白をはさまない */
 export const inSentence = (l: Local, year: number): string =>
-  `${l.year === year ? "" : yearWord(l)}${dateWord(l)}${hourWord(l)}`;
+  `${plainYear(l, year) ? "" : yearWord(l)}${dateWord(l)}${hourWord(l)}`;
