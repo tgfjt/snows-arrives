@@ -29,7 +29,7 @@ export async function postcard(
   }
   ctx.textAlign = "right";
   ctx.font = `500 15px ${fontFamily}`;
-  ctx.fillText(t("app.title"), CARD.width - 32, 508);
+  ctx.fillText(t("share.from"), CARD.width - 32, 508);
   const blob = await new Promise<Blob | null>((done) => {
     scene.toBlob(done, "image/jpeg", 0.92);
   });

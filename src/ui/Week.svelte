@@ -184,7 +184,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin: 20px -10px 14px;
+    margin: 14px -10px 14px;
   }
   .hour p {
     margin: 0;
@@ -267,7 +267,9 @@
   }
   .key {
     font-weight: 500;
-    margin: 14px 0 0;
+    margin: 16px 0 0;
+    /* 雪のない日を選んでも、面の高さを変えない */
+    min-height: 5.1em;
     font-size: 15px;
     line-height: 1.7;
     word-break: keep-all;
@@ -305,7 +307,7 @@
     grid-auto-flow: column;
     /* 指で押し分けられる幅を保ち、右の端の日を半分だけ見せて、続きがあることを示す */
     grid-auto-columns: minmax(13.3%, 1fr);
-    margin: 0 calc(var(--side) * -1) 6px;
+    margin: 0 calc(var(--side) * -1) 14px;
     padding: 0 calc(var(--side) - 8px);
     overflow-x: auto;
     overscroll-behavior-x: contain;

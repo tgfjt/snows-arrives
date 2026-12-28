@@ -110,7 +110,7 @@ export function layerLine(fate: Fate, h: number, full?: number, last = full): st
   if (!s) {
     return t("falling.layer.beforeBirth");
   }
-  if (fate.goneAt !== null && h <= fate.goneAt + 12) {
+  if (fate.goneAt !== null && h <= fate.goneAt + 24) {
     return t("falling.layer.gone");
   }
   if (s.melt >= 1) {

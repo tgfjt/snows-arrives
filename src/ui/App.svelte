@@ -132,6 +132,13 @@
     }
     return i < fates.length ? i : -1;
   });
+  /** ボタンで勧める時刻。雪のない時刻からは、途中で消える結晶でも、次にできる時刻へ案内する */
+  const upcoming = $derived.by(() => {
+    if (nextSnow >= 0 || fates[index]?.ending !== "none") {
+      return nextSnow;
+    }
+    return fates.findIndex((f, i) => i > Math.max(index, nowIndex) && worth(f));
+  });
   /** 結晶ができたところで出す、いちばんはじめの文。どこの、いつの、何を見ているのかを言う */
   const opening = $derived.by(() => {
     if (!at || !fate || fate.ending === "none") {
@@ -152,19 +159,16 @@
     (fate?.ending === "snow" || fate?.ending === "sleet") && nextSnow >= 0 && nextSnow - index < 24,
   );
   const nextTime = $derived.by(() => {
-    if (!week || !place || nextSnow < 0) {
+    if (!week || !place || upcoming < 0) {
       return "";
     }
-    const unix = (week.start + nextSnow) * 3600;
+    const unix = (week.start + upcoming) * 3600;
     return inSentence(local(unix, offsetOf(place.tz, unix)), thisYear);
   });
   /** 題の下に添える、この空の素性 */
   const status = $derived.by(() => {
     if (parcel) {
-      if (origin === "app") {
-        return t("status.bundled");
-      }
-      return origin === "box" || !boxRead ? "" : t("status.received");
+      return origin !== "link" || !boxRead ? "" : t("status.received");
     }
     if (phase !== "ready") {
       return "";
@@ -220,6 +224,8 @@
   /** 触れて読んでいる高さ。0 = 雲のてっぺん、1 = 地上 */
   let reading = $state<number | null>(null);
   let spot = $state({ x: 640, y: 400, r: 200 });
+  /** 触れた所。札と細い線で結ぶ。キーボードで読むときは無い */
+  let touchedAt = $state<{ x: number; y: number } | null>(null);
 
   const span = $derived(fate ? fate.top - ground : 1);
   /** 落ちる道のりのうち、画面で落ちる割合。結晶が消えるか雨粒になれば、そのすぐ下で終わる */
@@ -282,6 +288,11 @@
   /** 消えも雨粒にもならずに地上に着くか */
   const whole = $derived(fate?.ending === "snow" || fate?.ending === "sleet");
   const readable = $derived(fate !== null && fate.ending !== "none" && grown && (whole || peak || landed < 0.3));
+  /** 触れた高さの札を置く所。札の右上の角 */
+  const tagAt = $derived({
+    x: Math.min(W - 14, spot.x + spot.r * 1.04),
+    y: Math.max(small ? 84 : 92, spot.y - spot.r * 0.98),
+  });
   /** 着いたあとに触れて読む高さの説明。触れていなければ、読みかた。押した結果があれば、それを先に言う */
   const readWords = $derived.by(() => {
     if (reading === null && (copied || undoable)) {
@@ -421,7 +432,7 @@
       return;
     }
     const when = document.querySelector(".sky > header .moment")?.getBoundingClientRect();
-    const from = small ? Math.max(74, (when?.top ?? 0) + 22) : 92;
+    const from = small ? Math.max(84, (when?.top ?? 0) + 36) : 92;
     const room = top - from - (snowy ? 34 : 22);
     const r = Math.max(60, Math.min(W * 0.42, room * 0.5));
     rest = { x: W * 0.5, y: from + room * 0.5, r };
@@ -605,8 +616,8 @@
       landAt = now;
     }
     landed = v.land;
-    calmed = landed > 0.5 && (calmed || (landed >= 0.97 && (still || empty || !snowy || now - landAt > 650)));
-    const there = fate?.goneAt === null || fate === null || altitude > fate.goneAt + 12;
+    calmed = landed > 0.5 && (calmed || (landed >= 0.97 && (still || empty || !snowy || now - landAt > 220)));
+    const there = fate?.goneAt === null || fate === null || altitude > fate.goneAt + 24;
     if (wasThere && !there && fall.v >= 0) {
       vanished = now;
     }
@@ -664,12 +675,8 @@
     if (glide) {
       const p = Math.min(1, (now - glide.start) / glide.ms);
       const to = glide.from + (glide.to - glide.from) * glide.ease(p);
-      // 動いているあいだはページを動かさない。空も結晶も文も、同じ 1 つの位置から描く
-      if (p < 1) {
-        carry = to - scrollY;
-      } else {
-        nudge(to);
-      }
+      // 人が触れるまで、ページそのものは動かさない。空も結晶も文も、同じ 1 つの位置から描く
+      carry = to - scrollY;
       if (p >= 1) {
         gliding = false;
         glide = null;
@@ -1002,6 +1009,8 @@
   }
   /** 落ちる道のりを早送りして、着いたところまで見せる */
   let gliding = $state(false);
+  /** 早送りのあいだに「止める」へ触れたか。触れた時点で止まるので、続く click では字が元に戻っている */
+  let stopping = false;
   function finish() {
     auto = null;
     greeting = false;
@@ -1338,19 +1347,13 @@
       void seek();
     }
   });
-  /** 行き先のボタンの字。幅の広いボタンには、場所の名前まで 1 行で書く */
-  const seekWords = $derived.by(() => {
-    if (!goal) {
-      return t("letter.choose");
-    }
-    return empty && nextSnow < 0 ? t("letter.seek", { place: goal.name }) : t("letter.elsewhere");
-  });
+  /** 行き先の名前。どこにも見つからなければ、アプリに入っている、雪の届いた空へ案内する */
+  const goalName = $derived(goal?.name ?? samples[2]?.sky.name ?? "");
   function visit() {
     if (goal) {
       guessed = false;
       void openSky(goal, "");
     } else {
-      // どこにも見つからなければ、アプリに入っている、雪の届いた空へ
       openCode(pack(samples[2]), "app");
     }
   }
@@ -1407,6 +1410,7 @@
       return;
     }
     held = true;
+    touchedAt = { x: e.clientX, y: e.clientY };
     // まん中のごく小さな所に触れたときも、輪郭が見える大きさまで広げて示す
     const least = maxCells.findIndex((c) => c >= view().cells * 0.13);
     const h = fate && least >= 0 ? fate.steps[least].h : null;
@@ -1432,6 +1436,7 @@
     e.preventDefault();
     e.stopPropagation();
     held = true;
+    touchedAt = null;
     const born = (fate.top - fate.birth) / span;
     const top = landed > 0.5 ? lastIce() : Math.min(fall.pos / fallPx, 1) * reach;
     const from = reading ?? (move > 0 ? born : top);
@@ -1915,12 +1920,13 @@
     onpointerleave={release}
   ></canvas>
   {#if reading !== null && readHeight !== null}
-    <p
-      class="tag"
-      aria-hidden="true"
-      style:top="{Math.max(small ? 84 : 92, spot.y - spot.r * 0.98)}px"
-      style:left="{Math.min(W - 14, spot.x + spot.r * 1.04)}px"
-    >
+    {#if touchedAt}
+      <svg class="lead" aria-hidden="true">
+        <line x1={touchedAt.x} y1={touchedAt.y} x2={tagAt.x - 34} y2={tagAt.y + 28} />
+        <circle cx={touchedAt.x} cy={touchedAt.y} r="4" />
+      </svg>
+    {/if}
+    <p class="tag" aria-hidden="true" style:top="{tagAt.y}px" style:left="{tagAt.x}px">
       {round(readHeight).toLocaleString(locale)}{t("meter.unit")}
     </p>
   {/if}
@@ -2019,7 +2025,9 @@
       </p>
       <button
         class="capsule skip"
-        onclick={() => (gliding ? touched() : finish())}
+        onpointerdown={() => (stopping = gliding)}
+        onkeydown={() => (stopping = gliding)}
+        onclick={() => (stopping || gliding ? touched() : finish())}
         disabled={!grown}
         tabindex={landed > 0.04 ? -1 : 0}
       >
@@ -2028,7 +2036,7 @@
           viewBox="0 0 12 12"
           aria-hidden="true"
         >
-          <path d="m2.5 4.5 3.5 3.5 3.5-3.5" />
+          <path d="m2.5 2 3.5 3.5L9.5 2M2.5 6.5 6 10l3.5-3.5" />
         </svg>
       </button>
       <p class="layer">{soft(reading !== null ? readWords : intro ? opening : layer)}</p>
@@ -2118,10 +2126,12 @@
               <b>{t(locating ? "places.locating" : "letter.home")}</b>{@render go()}
             </button>
           {:else}
-            {#if nextSnow >= 0}
-              <button class={{ capsule: empty, main: empty }} onclick={() => jump(nextSnow)}>
+            {#if upcoming >= 0}
+              <button class={{ capsule: empty, main: empty }} onclick={() => jump(upcoming)}>
                 <b>
-                  {following ? t("letter.laterSnow", { hours: nextSnow - index }) : t("letter.nextSnow")}
+                  {following
+                    ? t("letter.laterSnow", { hours: upcoming - index })
+                    : t(nextSnow < 0 ? "letter.nextCrystal" : "letter.nextSnow")}
                 </b>{@render go()}
                 <span>{nextTime}</span>
               </button>
@@ -2129,10 +2139,12 @@
             {#if (empty || nextSnow < 0) && !goal && !sought}
               <p class="seeking" role="status">{soft(t("letter.seeking"))}</p>
             {:else if empty || nextSnow < 0}
-              <button class={{ capsule: empty && nextSnow < 0, main: empty && nextSnow < 0 }} onclick={visit}>
-                <b>{seekWords}</b>{@render go()}
-                {#if !(empty && nextSnow < 0)}
-                  <span>{t("letter.seekNote", { place: goal?.name ?? samples[2]?.sky.name ?? "" })}</span>
+              <button class={{ capsule: empty && upcoming < 0, main: empty && upcoming < 0 }} onclick={visit}>
+                <b>
+                  {empty && upcoming < 0 ? t("letter.seek", { place: goalName }) : t("letter.elsewhere")}
+                </b>{@render go()}
+                {#if !(empty && upcoming < 0)}
+                  <span>{t("letter.seekNote", { place: goalName })}</span>
                 {/if}
               </button>
             {/if}

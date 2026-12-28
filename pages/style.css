@@ -344,6 +344,20 @@ main:not(.arrived) .card {
   pointer-events: none;
 }
 /* 触れた所の高度。結晶に重ならない、右上の角に出す */
+.lead {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  stroke: #f4f8fc;
+  stroke-width: 1.5;
+  fill: #f4f8fc;
+}
+.lead circle {
+  stroke: #0a1826;
+}
 .tag {
   position: fixed;
   z-index: 1;
@@ -511,7 +525,7 @@ main:not(.arrived) .card {
   min-height: 48px;
 }
 .onward.empty button:has(span) {
-  grid-template-columns: auto auto auto;
+  grid-template-columns: 1fr auto auto;
   column-gap: 12px;
 }
 .onward.empty span {
@@ -523,6 +537,9 @@ main:not(.arrived) .card {
   grid-row: 1;
 }
 /* いちばん勧める行き先は、ほかの行と分けて、はっきり押せる形にする */
+.onward.empty button.main svg {
+  order: 1;
+}
 .onward.empty button.main {
   display: flex;
   min-height: 48px;

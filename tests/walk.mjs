@@ -198,7 +198,24 @@ const walks = {
     ok(early > 200, `はじめの 6 秒で ${early}m しか落ちない`);
     await p.waitForFunction(() => document.querySelector("main.landed"), null, { timeout: 110_000 });
     await p.waitForTimeout(2500);
+    // ページは、人が触れたときに、見えている場面へ追いつく
+    await p.evaluate(() => dispatchEvent(new Event("touchstart")));
+    await p.waitForTimeout(300);
     ok(await atEnd(p), "着いたのに、ページが終わりにない");
+    ok(await p.locator("main.landed").count(), "触れたら、着いた場面から離れた");
+  },
+  async 早送りを指で止める(t) {
+    const p = await t.open({ motion: true, sky: "singapore", w: 390, h: 844, touch: true });
+    const { x, y, width, height: tall } = await p.locator(".skip").boundingBox();
+    const press = () => p.touchscreen.tap(x + width / 2, y + tall / 2);
+    await press();
+    await p.locator(".skip", { hasText: ja.falling.stop }).waitFor();
+    await p.waitForTimeout(1200);
+    await press();
+    await p.locator(".skip", { hasText: ja.falling.finish }).waitFor();
+    const at = await height(p);
+    await p.waitForTimeout(1500);
+    ok(at - (await height(p)) < 60, "「止める」を押しても、落ちつづけている");
   },
   async 触れたあとはゆっくり落ちつづける(t) {
     const p = await t.open({ motion: true, sky: "nagaoka", w: 390, h: 640 });
@@ -606,7 +623,7 @@ const walks = {
     await t.shot(p, "failed");
     await p.locator(".failed .shelf button").first().click();
     await steps.ready(p);
-    ok((await steps.text(p, ".moment")).includes(ja.status.bundled), "見本の空なのに、そう言っていない");
+    ok(!(await steps.text(p, ".moment")).includes(ja.status.received), "入っている空なのに、共有されたと言っている");
     const m = await t.open({ mock: { status: 500 }, raw: true, w: 390, h: 844, touch: true });
     await m.getByRole("heading", { name: ja.failed.title }).waitFor({ timeout: 20_000 });
     await t.shot(m, "failed-mobile");
