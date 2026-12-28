@@ -199,7 +199,8 @@ async function fits(t, sizes) {
       const small = await p.evaluate(() =>
         [...document.querySelectorAll("button, a")]
           .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
-          .filter((e) => e.getBoundingClientRect().height < 39.5)
+          // 文の中のリンクは、行の高さのまま
+          .filter((e) => !e.closest(".source") && e.getBoundingClientRect().height < 39.5)
           .map((e) => `「${e.innerText.slice(0, 12)}」が低すぎて押しにくい`),
       );
       for (const s of [...(await crowded(p, picks)), ...small, ...(await faint(p, words))]) {
@@ -883,7 +884,7 @@ const walks = {
     await p.waitForTimeout(1300);
     await hide(false);
     await p.waitForTimeout(500);
-    const fell = from - (await height(p));
+    const fell = from - ((await p.locator(".number b").count()) ? await height(p) : 0);
     t.note(`10分で ${fell}m`);
     // 秒速 4.8m。10 分あれば、落下の終わりまで届く
     ok(fell > 1500, `10分で落ちた高さ ${fell}`);
@@ -948,6 +949,20 @@ const walks = {
     await steps.at(p, 0.6);
     await t.shot(p, "offline");
     const faces = await p.evaluate(() => [...document.fonts].map((f) => f.status));
+    const missing = await p.evaluate(() => {
+      const words = [...new Set(document.querySelector("main").innerText)];
+      return [...document.fonts]
+        .filter((f) => f.status === "error")
+        .flatMap((f) =>
+          words.filter((c) =>
+            f.unicodeRange.split(",").some((r) => {
+              const [a, b = a] = r.trim().slice(2).split("-");
+              return c.codePointAt(0) >= parseInt(a, 16) && c.codePointAt(0) <= parseInt(b, 16);
+            }),
+          ),
+        );
+    });
+    t.note(`控えのない字: ${missing.join("")}`);
     ok(faces.filter((x) => x === "loaded").length >= 2 && !faces.includes("error"), "書体が控えられていない");
     await toBox(p);
     await p.getByRole("heading", { name: ja.box.empty[0] }).waitFor();

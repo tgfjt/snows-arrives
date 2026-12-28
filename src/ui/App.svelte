@@ -280,7 +280,7 @@
       return;
     }
     const area = block.getBoundingClientRect();
-    textTop.end = wide ? H : area.top - 14;
+    textTop.end = area.top - 14;
     const from = document.querySelector(".sky > header")?.getBoundingClientRect().bottom ?? 90;
     if (wide) {
       const r = Math.min((W - area.right) * 0.42, H * 0.46);

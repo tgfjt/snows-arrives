@@ -73,6 +73,7 @@ void main(){
     float m=fbm(vec2(x*uRatio*2.2+uSeed,y*1.7+uFlow+uSeed))+.5*fbm(vec2(x*uRatio*5.+uSeed*2.,y*4.+uFlow*1.6));
     vec3 veil=mix(mix(uZen,uMid,.72),mix(uMid,uGlow,.62-.24*uGlowing),smoothstep(-.1,1.05,y+(m-.72)*.55));
     veil+=(uGlow-uMid)*.26*exp(-pow((y-.62)/.34,2.))*exp(-sx*sx*.4)*uGlowing;
+    veil=mix(veil,dot(veil,vec3(.2126,.7152,.0722))*vec3(.98,.98,1.07),.45*smoothstep(.12,.45,uGlow.r-uGlow.b));
     c=mix(c,veil,uFog*.94);
   }
   o=vec4(c,1.);
@@ -272,7 +273,7 @@ void main(){
   if(uPlate<.5&&uSnow>.01){vec3 w=mix(uGlow,uLamp,.4);col=mix(col,w,.34*uSnow*flakes(px,2.4)*mix(1.,smoothstep(.8,1.1,far/uHalf),uAlive));}
   /* 字のうしろは、濃い字なら明るく、淡い字なら暗く保つ */
   if(uPlate<.5){float l=dot(col,vec3(.2126,.7152,.0722));
-    float a=(1.-smoothstep(uText.x,uText.x+min(190.,uView.y*.26),px.y))*(1.-smoothstep(-3.,4.,dep))*(1.-ice0*.85),b=smoothstep(max(uText.y-130.,uText.x+4.),max(uText.y,uText.x+34.),px.y);
+    float a=(1.-smoothstep(uText.x,uText.x+min(190.,uView.y*.26),px.y))*(1.-smoothstep(-3.,4.,dep))*(1.-ice0*.85),b=smoothstep(max(uText.y-130.,uText.x+4.),max(uText.y,uText.x+34.),px.y)*(1.-ice0*.85);
     float up=max(a*uText.z,b*uText.w),dn=max(a*(1.-uText.z),b*(1.-uText.w));
     float k=mix(1.,min(1.,.135/max(l,1e-4)),dn);col=mix(col*k,mix(uShade,uMid,.35)*l*k/dot(mix(uShade,uMid,.35),vec3(.2126,.7152,.0722)),(1.-k)*.8);l=dot(col,vec3(.2126,.7152,.0722));
     col+=max(0.,.36-l)*up;}

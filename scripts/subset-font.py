@@ -14,7 +14,7 @@ from fontTools.merge import Merger
 root = pathlib.Path(__file__).resolve().parent.parent
 ja = json.loads((root / "src/text/ja.json").read_text())
 wide = lambda s: {c for c in s if ord(c) > 0x2000}
-everything = wide(json.dumps(ja, ensure_ascii=False)) | {chr(c) for c in range(0x20, 0x7F)} | set("−—℃　東京名大阪札幌市雪")
+everything = wide(json.dumps(ja, ensure_ascii=False)) | {chr(c) for c in range(0x20, 0x7F)} | set("−—℃　東京名大阪札幌市雪長岡十勝岳白銀荘")
 
 css = []
 for family, pack, weight, chars in (
@@ -25,8 +25,8 @@ for family, pack, weight, chars in (
     have = set()
     names = ["latin", "japanese"]
     parts = [f for n in names if (f := files / f"{pack}-{n}-{weight}-normal.woff2").exists()]
-    if len(parts) < 2:
-        parts += sorted(files.glob(f"{pack}-[0-9]*-{weight}-normal.woff2"))
+    # ℃ のように、まとめたファイルにない字は、分割されたファイルから取る
+    parts += sorted(files.glob(f"{pack}-[0-9]*-{weight}-normal.woff2"))
     out, n = [], 0
     for path in parts:
         font = TTFont(path)
