@@ -2,7 +2,7 @@
   import type { Fate } from "../core/fate.ts";
   import { css, hourColour } from "../core/strip.ts";
   import { ending } from "../core/letter.ts";
-  import { dateWord, hourWord, local } from "./time.ts";
+  import { dateWord, hourWord, local, plainYear, yearWord } from "./time.ts";
   import { soft, t } from "../text/index.ts";
 
   interface Props {
@@ -23,7 +23,6 @@
     count: number;
     date: number;
     week: string;
-    spoken: string;
   }
   /** この場所の時計で、日ごとに分ける */
   const days = $derived.by(() => {
@@ -34,12 +33,12 @@
       if (last?.date === l.day) {
         last.count++;
       } else {
-        out.push({ from: i, count: 1, date: l.day, week: l.week, spoken: dateWord(l) });
+        out.push({ from: i, count: 1, date: l.day, week: l.week });
       }
     }
     return out;
   });
-  const day = $derived(days.findLast((d) => d.from <= index) ?? days[0]);
+  const day = $derived(days.findLast((d) => d.from <= index) ?? days[0] ?? { from: 0, count: 0, date: 0, week: "" });
   /** 選んだ日の、いちばん左の時刻。データが途中から始まる日も、0 時の位置を左の端にする */
   const zero = $derived(day.from - at(day.from).hour);
   const hours = Array.from({ length: 24 }, (_, i) => i);
@@ -84,7 +83,8 @@
   const said = $derived.by(() => {
     const f = fates[index];
     const l = at(index);
-    const date = `${dateWord(l)}`;
+    // now は時刻ではなく、この一週間の何番目がいまか
+    const date = `${plainYear(l, at(now).year) ? "" : yearWord(l)}${dateWord(l)}`;
     return {
       moment: t("date.momentWithWeekday", {
         date,
@@ -105,9 +105,9 @@
   <div class="days" role="group" aria-label={t("calendar.days")}>
     {#each days as d (d.from)}
       {#if d.count > 5}
-        <button aria-current={d === day ? "date" : undefined} aria-label={d.spoken} onclick={() => toDay(d)}>
+        <button aria-current={d === day ? "date" : undefined} onclick={() => toDay(d)}>
           <small>{d.week}</small>
-          <b>{d.date}</b>
+          <b>{d.date}</b><span class="sr">{t("calendar.day")}</span>
           <i class={best(d).kind} style:height="{best(d).tall * 22}px"></i>
         </button>
       {/if}

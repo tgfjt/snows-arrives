@@ -112,7 +112,8 @@
   const worth = (f: Fate | null): boolean => f !== null && f.ending !== "none" && f.size > 0.45;
   const nextSnow = $derived.by(() => {
     const from = Math.max(index, nowIndex);
-    const good = (f: Fate | null) => f !== null && (f.ending === "snow" || f.ending === "sleet") && f.size > 0.4;
+    const good = (f?: Fate | null): boolean =>
+      Boolean(f && (f.ending === "snow" || f.ending === "sleet") && f.size > 0.4);
     // 降りつづいているあいだは、空気が変わって違う結晶になる 6 時間あとを指す
     let i = from + (good(fates[from]) ? 6 : 1);
     while (i < fates.length && !good(fates[i])) {

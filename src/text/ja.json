@@ -105,7 +105,8 @@
   },
   "calendar": {
     "label": "時刻",
-    "days": "日付",
+    "days": "日にち",
+    "day": "日",
     "value": "{date} {hour}、{ending}",
     "noRecord": "データがありません",
     "key": "柱が高いほど、大きな結晶ができます。",

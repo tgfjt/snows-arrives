@@ -93,7 +93,8 @@ const steps = {
   /** 触れている部分の高度を伝える文が出るまで待つ */
   reading: (p, on = true) =>
     p.waitForFunction(
-      ([head, on]) => (document.querySelector(".touch")?.innerText ?? "").startsWith(head) === on,
+      ([head, on]) =>
+        (document.querySelector(".touch")?.innerText ?? "").replaceAll(/[\u200B\u2060]/g, "").startsWith(head) === on,
       [ja.letter.reading.split("{")[0], on],
       { timeout: 6000 },
     ),
@@ -421,8 +422,11 @@ const walks = {
   async 写せないとき(t) {
     const p = await t.open({
       sky: "nagaoka",
-      init: () =>
-        Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("no")) } }),
+      init: () => {
+        Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("no")) } });
+        // 古い写しかたも使えない
+        Document.prototype.execCommand = () => false;
+      },
     });
     await steps.at(p, 2);
     await p.getByRole("button", { name: ja.tools.send }).click();
@@ -505,7 +509,7 @@ const walks = {
     const p = await t.open({});
     await p.locator(".where").click();
     ok(!/\d年/.test(await p.locator(".week .hour p").innerText()), "今年の空に年が付いている");
-    await p.getByLabel(ja.places.date).fill("2024-01-20");
+    await p.locator("#sky-date").fill("2024-01-20");
     await p.waitForTimeout(1500);
     ok(
       t.asked.at(-1).includes("historical-forecast-api") && t.asked.at(-1).includes("start_date=2024-01-19"),
@@ -532,7 +536,7 @@ const walks = {
     const when = await steps.when(p);
     ok(/時45分/.test(when), `分がない ${when}`);
     await p.locator(".where").click();
-    await p.getByLabel(ja.places.date).fill("2024-01-20");
+    await p.locator("#sky-date").fill("2024-01-20");
     await p.waitForFunction(() =>
       document.querySelector(".moment")?.innerText.replaceAll(/\s/g, "").includes("2024年1月20日"),
     );
@@ -549,7 +553,7 @@ const walks = {
     const url = await from.evaluate(() => navigator.clipboard.readText());
     const p = await t.open({ url });
     await p.locator(".where").click();
-    await p.getByLabel(ja.places.date).fill("2024-01-20");
+    await p.locator("#sky-date").fill("2024-01-20");
     await p.waitForFunction(() =>
       document.querySelector(".moment")?.innerText.replaceAll(/\s/g, "").includes("2024年1月20日"),
     );

@@ -98,6 +98,7 @@ button:disabled {
 }
 h1 {
   margin: 0;
+  width: fit-content;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -252,6 +253,7 @@ nav a {
   line-height: 1.4;
 }
 .number {
+  width: fit-content;
   line-height: 1;
   margin: 2px 0 12px !important;
   white-space: nowrap;
@@ -663,7 +665,7 @@ nav a {
     gap: 6px;
   }
   .where {
-    max-width: calc(100% - 112px);
+    max-width: calc(100% - 166px);
     padding-right: 0;
   }
   .scale {
@@ -677,9 +679,10 @@ nav a {
   }
   h1.long {
     font-size: 18px;
+    line-height: 24px;
     letter-spacing: 0;
     gap: 3px;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .layer {
     font-size: 18px;
@@ -696,6 +699,9 @@ nav a {
   }
 }
 @media (max-width: 359px) {
+  .moment {
+    margin-top: 8px;
+  }
   .card p {
     font-size: 14px;
   }
