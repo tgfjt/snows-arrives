@@ -175,7 +175,7 @@ async function faint(p, picks) {
 }
 
 const HEAD = [".where", ".time", ".sound", ".status"];
-const LOW = [".say", ".facts", ".more a", ".more button", ".number", ".hold"];
+const LOW = [".say", ".facts", ".more a", ".number", ".hold"];
 const END = [".end h2", ".two button", ".end .main", ".end .more a", ".seeking"];
 const WORDS = [
   ".where span",
@@ -214,7 +214,7 @@ async function fits(t, sizes) {
       await check(p, `落下${f}`, [...HEAD, ...LOW], WORDS);
     }
     await steps.at(p, 0.5);
-    await p.locator(".hold").click();
+    await p.locator(".row .hold").click();
     await p.waitForTimeout(500);
     await check(p, "止めた", [...HEAD, ...LOW], WORDS);
     await p.locator(".time").click();
@@ -278,7 +278,7 @@ async function fits(t, sizes) {
 /** 保存した結晶のページへ。入口は、止めたときと結末の画面にある */
 const toBox = async (p) => {
   if (!(await p.locator(".end .more a").isVisible())) {
-    await p.locator(".hold").click();
+    await p.locator(".row .hold").click();
   }
   await p.locator(".more a:visible").click();
 };
@@ -313,18 +313,18 @@ const walks = {
   async 止めて続ける(t) {
     const p = await t.open({ motion: true, sky: "nagaoka", w: 390, h: 844, touch: true });
     const press = async () => {
-      const { x, y, width, height: tall } = await p.locator(".hold").boundingBox();
+      const { x, y, width, height: tall } = await p.locator(".row .hold").boundingBox();
       await p.touchscreen.tap(x + width / 2, y + tall / 2);
     };
     await p.waitForTimeout(1500);
     await press();
-    await p.locator(".hold", { hasText: ja.falling.resume }).waitFor();
+    await p.locator(".row .hold", { hasText: ja.falling.resume }).waitFor();
     await p.waitForTimeout(700);
     const at = await height(p);
     await p.waitForTimeout(1500);
     eq(await height(p), at, "「止める」を押しても、落ちつづけている");
     await press();
-    await p.locator(".hold", { hasText: ja.falling.stop }).waitFor();
+    await p.locator(".row .hold", { hasText: ja.falling.stop }).waitFor();
     await p.waitForTimeout(3000);
     ok(at - (await height(p)) > 60, "「続ける」を押しても、落ちない");
     await press();

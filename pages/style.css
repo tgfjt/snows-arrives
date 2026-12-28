@@ -243,8 +243,7 @@ h1 {
   flex-wrap: wrap;
   gap: 0 24px;
 }
-.more a,
-.more button {
+.more a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -254,6 +253,16 @@ h1 {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 5px;
+}
+
+/* 画面を移るリンクと、落下を動かすボタン */
+.both {
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+}
+.both + .row {
+  margin-top: 10px;
 }
 
 /* ---- 落ちおわったところ ---- */

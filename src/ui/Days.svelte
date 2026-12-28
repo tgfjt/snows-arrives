@@ -30,27 +30,31 @@
   // その時間帯に開く結晶を、上の行から順に育てて、小さな絵にする
   let list: HTMLUListElement;
   onMount(() => {
-    const queue = days.flatMap((d) => d.periods.map((p) => p.open));
-    const worker = new Worker(new URL("../render/grow.worker.ts", import.meta.url), { type: "module" });
-    const grow = () => {
+    const queue = days.flatMap((d) => d.periods.map((p) => p.open)).filter((i) => hours[i]);
+    const feed = (worker: Worker) => {
       const id = queue.shift();
       const levels = id === undefined ? null : hours[id];
       if (id !== undefined && levels) {
         worker.postMessage({ id, seed: 1, sky: { ground, levels: levels.map((l) => ({ ...l })) } } satisfies Ask);
       }
     };
-    worker.onmessage = ({ data }: MessageEvent<Grown>) => {
-      if (data.done) {
-        const canvas = list.querySelector<HTMLCanvasElement>(`[data-hour="${data.id}"]`);
-        if (canvas) {
-          drawFlat(canvas, data.grid, extent(data.grid, 1), 1);
-          canvas.classList.add("ready");
+    const count = Math.min(queue.length, 3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1));
+    const workers = Array.from({ length: count }, () => {
+      const worker = new Worker(new URL("../render/grow.worker.ts", import.meta.url), { type: "module" });
+      worker.onmessage = ({ data }: MessageEvent<Grown>) => {
+        if (data.done) {
+          const canvas = list.querySelector<HTMLCanvasElement>(`[data-hour="${data.id}"]`);
+          if (canvas) {
+            drawFlat(canvas, data.grid, extent(data.grid, 1), 1);
+            canvas.classList.add("ready");
+          }
+          feed(worker);
         }
-        grow();
-      }
-    };
-    grow();
-    return () => worker.terminate();
+      };
+      feed(worker);
+      return worker;
+    });
+    return () => workers.forEach((w) => w.terminate());
   });
 </script>
 
@@ -66,7 +70,10 @@
         <button aria-current={index >= p.from && index < p.to ? "true" : undefined} onclick={() => onpick(p.open)}>
           <b>{t("dates.range", { from: hourWord(localAt(p.from)), to: until(p.to) })}</b>
           <span>{t("dates.open", { hour: hourWord(localAt(p.open)), kind: kind(p) })}</span>
-          <canvas width="112" height="112" data-hour={p.open} aria-hidden="true"></canvas>
+          <i>
+            <canvas width="112" height="112" data-hour={p.open} aria-hidden="true"></canvas>
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="m24 12 10.4 6v12L24 36l-10.4-6V18z" /></svg>
+          </i>
         </button>
       {:else}
         <p class="none">{soft(t("dates.none"))}</p>
@@ -130,17 +137,42 @@
     align-self: start;
     font-size: 14px;
   }
-  canvas {
+  i {
     grid-column: 2;
     grid-row: 1 / 3;
+    justify-self: end;
+    display: grid;
+  }
+  i > * {
+    grid-area: 1 / 1;
     width: 48px;
     height: 48px;
-    justify-self: end;
-    opacity: 0;
     transition: opacity 0.4s;
+  }
+  canvas {
+    opacity: 0;
   }
   canvas:global(.ready) {
     opacity: 0.92;
+  }
+  /* 結晶を計算しているあいだの、六角形の印 */
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    animation: wait 1.6s ease-in-out infinite alternate;
+  }
+  canvas:global(.ready) + svg {
+    animation: none;
+    opacity: 0;
+  }
+  @keyframes wait {
+    from {
+      opacity: 0.18;
+    }
+    to {
+      opacity: 0.55;
+    }
   }
   .none {
     margin: 0;
@@ -149,8 +181,12 @@
     color: #c0ccd8;
   }
   @media (prefers-reduced-motion: reduce) {
-    canvas {
+    i > * {
       transition: none;
+    }
+    svg {
+      animation: none;
+      opacity: 0.4;
     }
   }
 </style>

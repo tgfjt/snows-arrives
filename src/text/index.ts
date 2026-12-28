@@ -20,7 +20,7 @@ export const SLOTS = {
   "falling.layer.sector": ["temp"],
   "letter.title.rain": ["height"],
   "letter.title.gone": ["height"],
-  "letter.title.none": ["place"],
+  "letter.title.none": ["place", "month", "day"],
   "letter.shape.fern": ["temp"],
   "letter.shape.sector": ["temp"],
   "letter.shape.plate": ["temp"],

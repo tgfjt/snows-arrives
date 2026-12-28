@@ -93,6 +93,8 @@
     return local(unix, place ? offsetOf(place.tz, unix) : 0);
   };
   const days = $derived(week && place ? periodsOf(fates, nowIndex, (i) => localAt(i).hour) : []);
+  /** 予報の最後の時刻 */
+  const lastDay = $derived(localAt(Math.max(0, (week?.hours.length ?? 0) - 1)));
   const snowing = $derived(days.some((d) => d.periods.length > 0));
   const next = $derived(parcel ? null : nextPeriod(days, index));
   const moment = $derived.by(() => {
@@ -338,14 +340,15 @@
       return v;
     }
     if (fate.ending === "gone") {
-      v.worn = passed ? smooth(0.95, 0.25, size) : 0;
-      v.alive = smooth(0, 60, height - (fate.goneAt ?? 0));
+      v.worn = passed ? 0.6 * smooth(0.95, 0.15, size) : 0;
+      v.radius *= passed ? 0.12 + 0.88 * smooth(0, 0.55, size) : 1;
+      v.alive = smooth(0, 90, height - (fate.goneAt ?? 0));
       return v;
     }
     // 融けるにつれて縮み、丸い雫になって、ぬれた地面へ落ちる
     const melt = step?.melt ?? 0;
     const drop = Math.max(5, W * 0.032);
-    v.worn = smooth(0.05, 0.8, melt);
+    v.worn = 0.38 * smooth(0, 0.3, melt) + 0.42 * smooth(0.12, 0.42, melt);
     v.radius += (drop * 1.3 - v.radius) * smooth(0.1, 1, melt) ** 1.4;
     v.alive = 1 - smooth(0.8, 0.97, melt);
     const go = smooth(0.15, 0.8, land) ** 2;
@@ -1283,10 +1286,13 @@
       {#if paused}
         <p class="say">{soft(layer)}</p>
         <p class="facts">{t("meter.air", { temp: signed(here.t, 0), humidity: Math.round(here.rh) })}</p>
-        <p class="more">
+        <div class="more both">
           {@render boxLink()}
-          <button onclick={finish} disabled={!grown}>{t("falling.finish")}</button>
-        </p>
+          <button class="hold" onclick={finish} disabled={!grown}>
+            <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1.8v10.4L8.6 7zM10 1.8h2.6v10.4H10z" /></svg>
+            {t("falling.finish")}
+          </button>
+        </div>
       {:else if telling}
         <p class="say told">{soft(layer)}</p>
       {/if}
@@ -1318,7 +1324,11 @@
       style:visibility={landed > 0.7 ? "visible" : "hidden"}
     >
       <div class="block" bind:this={block}>
-        <h2>{soft(empty ? t("letter.title.none", { place: placeName }) : said.title)}</h2>
+        <h2>
+          {soft(
+            empty ? t("letter.title.none", { place: placeName, month: lastDay.month, day: lastDay.day }) : said.title,
+          )}
+        </h2>
         {#if whole}
           <div class="two">
             <button aria-pressed={kept} disabled={!grown} onclick={() => void keepIt()}>
