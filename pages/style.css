@@ -327,6 +327,10 @@ nav a {
 .waiting .card {
   opacity: 0;
 }
+/* 着いたと言うのは、結晶が雪に触れてから */
+main:not(.arrived) .card {
+  opacity: 0;
+}
 /* 保存した絵。同じ結晶が育つまで、同じ場所に置いておく */
 .proxy {
   position: fixed;
@@ -334,12 +338,12 @@ nav a {
   rotate: 23.7deg;
   pointer-events: none;
 }
-/* 触れた所の高度。指に隠れないように、上へ離して出す */
+/* 触れた所の高度。結晶に重ならない、右上の角に出す */
 .tag {
   position: fixed;
   z-index: 1;
   margin: 0;
-  translate: -50% calc(-100% - 30px);
+  translate: -100% 0;
   padding: 2px 12px;
   border-radius: 16px;
   color: #0a1826;
@@ -429,7 +433,7 @@ nav a {
 }
 .acts .capsule {
   flex: 1 1 0;
-  padding: 0 12px;
+  padding: 0 8px;
 }
 .capsule:hover {
   background: color-mix(in srgb, currentColor 22%, transparent);
@@ -536,13 +540,16 @@ nav a {
   margin-top: 0;
 }
 .record {
-  transition: opacity 0.6s 1.4s;
+  transition: opacity 0.6s 0.5s;
 }
 .record.soon {
   opacity: 0;
   transition: none;
 }
 .onward svg,
+.go.off {
+  display: none;
+}
 .capsule .go {
   width: 16px;
   height: 16px;
@@ -651,7 +658,7 @@ nav a {
   align-items: center;
   justify-content: center;
   gap: 24px;
-  min-height: 72px;
+  min-height: 88px;
   padding: max(10px, env(safe-area-inset-top)) 20px 10px;
   color: #0a1826;
   background: #f4f8fc;

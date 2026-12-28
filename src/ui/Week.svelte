@@ -183,11 +183,14 @@
 </div>
 
 <style>
+  .week {
+    margin-top: -14px;
+  }
   .hour {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin: 4px -10px 14px;
+    margin: 20px -10px 14px;
   }
   .hour p {
     margin: 0;
@@ -302,8 +305,8 @@
   .days {
     display: grid;
     grid-auto-flow: column;
-    /* 指で押し分けられる幅を保ち、収まらない日は横に送る */
-    grid-auto-columns: minmax(46px, 1fr);
+    /* 指で押し分けられる幅を保ち、右の端の日を半分だけ見せて、続きがあることを示す */
+    grid-auto-columns: minmax(13.3%, 1fr);
     margin: 0 calc(var(--side) * -1) 6px;
     padding: 0 calc(var(--side) - 8px);
     overflow-x: auto;
@@ -360,6 +363,11 @@
     position: absolute;
     white-space: nowrap;
     translate: -50% 0;
+  }
+  /* 左の端の数字は、帯の端に揃える */
+  .ticks span:first-child {
+    left: 0 !important;
+    translate: none;
   }
   small {
     font-size: 14px;

@@ -30,8 +30,8 @@
   import { Descent, pixelsPerMetre, restSpeed } from "./descent.ts";
   import { locale, soft, t } from "../text/index.ts";
   import { sunAltitude } from "../core/sun.ts";
-  import { fullMomentWord, inSentence, local, momentIn, momentWord, offsetOf } from "./time.ts";
-  import { postcard } from "./postcard.ts";
+  import { dateWord, fullMomentWord, inSentence, local, momentIn, momentWord, offsetOf } from "./time.ts";
+  import { CARD, postcard } from "./postcard.ts";
 
   type Phase = "asking" | "ready" | "failed";
 
@@ -664,6 +664,7 @@
         nudge(to);
       }
       if (p >= 1) {
+        gliding = false;
         glide = null;
       }
       return;
@@ -725,7 +726,7 @@
   /** 画面のまわりも、いまの空の色にする */
   let painted = "";
   function colourText(v: View) {
-    const u = v.u + (readU - v.u) * readGlow;
+    const u = v.u + (readU - v.u) * readGlow * (1 - v.land);
     // ブラウザの枠と、端まで引いたときに見える下地も、いまの空の色にする
     const now = css(colourAt(shownStrip, u, 0.06));
     if (now !== painted) {
@@ -737,6 +738,8 @@
     }
   }
 
+  /** いちばん最後に描いた場面 */
+  let shot: Frame | null = null;
   function draw(v: View) {
     if (!stage) {
       if (flat && grid && fate) {
@@ -751,7 +754,7 @@
     // 触れたら、触れた高さより後にできた部分だけを薄くする。着いたあとは、痩せて消えた枝も戻す
     const until = !fate && farewell ? farewell.now : v.land > 0.5 ? born + (biggest - born) * readGlow : born;
     farewell = fate ? { ...v, now: until } : farewell;
-    stage.draw({
+    shot = {
       width: W,
       height: H,
       dpr: Math.min(2, devicePixelRatio || 1) * (calm ? 1 : quality),
@@ -760,7 +763,7 @@
       cells: v.cells,
       spin: fall.spin,
       // 途中で消えたあとは、地上のほうへ目を移す
-      at: lost() ? v.u + (1 - v.u) * v.land : v.u + (readU - v.u) * readGlow,
+      at: lost() ? v.u + (1 - v.u) * v.land : v.u + (readU - v.u) * readGlow * (1 - v.land),
       now: until,
       flow: fall.flow,
       seed: sky ? Math.abs(sky.lat * 7.3 + sky.lon * 3.1 + sky.time / 5400) % 61 : 7,
@@ -780,7 +783,8 @@
       text: words(),
       alive: fate?.ending === "none" ? 0 : alive * lasting(v.land),
       light,
-    });
+    };
+    stage.draw(shot);
   }
   /** 途中で終わる結晶の濃さ。消えるか雨粒が薄れてから、いちばん大きかったときの姿が現れる */
   function lasting(land: number): number {
@@ -979,6 +983,7 @@
     }, 1500);
   }
   function touched() {
+    gliding = false;
     clearTimeout(introTimer);
     lastInput = performance.now();
     if (carry > 1) {
@@ -989,6 +994,7 @@
     wake();
   }
   /** 落ちる道のりを早送りして、着いたところまで見せる */
+  let gliding = $state(false);
   function finish() {
     auto = null;
     greeting = false;
@@ -999,6 +1005,7 @@
     }
     const from = scrollY + carry;
     glide = { from, to: run, start: performance.now(), ms: 2600 + 6400 * Math.max(0, 1 - from / run), ease: easeBoth };
+    gliding = true;
     wake();
   }
 
@@ -1339,7 +1346,7 @@
   }
   /** 枝のすき間に触れたときは、指の届く近さの枝を選ぶ */
   function nearest(x: number, y: number): number | null {
-    for (const r of [0, 7, 14, 21, 28]) {
+    for (const r of [0, 7, 14, 20]) {
       for (let i = 0; i < (r ? 12 : 1); i++) {
         const at = frozen(x + r * Math.cos(i * 0.5236), y + r * Math.sin(i * 0.5236));
         if (at !== null) {
@@ -1350,8 +1357,6 @@
     return null;
   }
   let pointer = { x: -1, y: -1 };
-  /** 触れている所。すぐ上に、その氷ができた高度を出す。キーボードで読むときは null */
-  let pointed = $state.raw<{ x: number; y: number } | null>(null);
   /** 指しただけで読めるのは、着いてから。落ちる途中で止めたいときは、押す */
   function hover(e: PointerEvent) {
     // スクロールで画面のほうが動いたときの知らせは、手の動きではない
@@ -1370,7 +1375,6 @@
       return;
     }
     held = true;
-    pointed = { x: e.clientX, y: e.clientY };
     // まん中のごく小さな所に触れたときも、輪郭が見える大きさまで広げて示す
     const least = maxCells.findIndex((c) => c >= view().cells * 0.13);
     const h = fate && least >= 0 ? fate.steps[least].h : null;
@@ -1396,7 +1400,6 @@
     e.preventDefault();
     e.stopPropagation();
     held = true;
-    pointed = null;
     const born = (fate.top - fate.birth) / span;
     const top = landed > 0.5 ? lastIce() : Math.min(fall.pos / fallPx, 1) * reach;
     const from = reading ?? (move > 0 ? born : top);
@@ -1507,6 +1510,32 @@
       });
     });
   }
+  /** 共有する絵。いま見ている空と雪に、結晶を置きなおして描く */
+  async function cardOf(): Promise<File | null> {
+    if (!stage || !shot) {
+      return null;
+    }
+    const { width, height } = CARD;
+    const r = 196;
+    const y = 238;
+    const scene = stage.scene({
+      ...shot,
+      ...CARD,
+      centre: [width / 2, y],
+      radius: r,
+      ground: snowy ? y + r * 0.7 : 9e4,
+      text: [snowy ? NOWHERE : [0, 470, width, height], NOWHERE, NOWHERE],
+      sun: [0, 0, 0],
+      puff: 0,
+      spark: 0,
+      reading: 0,
+      alive: 1,
+    });
+    draw(view());
+    const { lit, shade } = shownStrip.snow;
+    const ink = snowy ? inkOn(luminance(shade) * 0.75 + luminance(lit) * 0.25) : PALE;
+    return postcard(scene, ink, heading, at ? fullMomentWord(at) : "", (said?.body ?? []).slice(0, 2));
+  }
   async function send() {
     if (!code) {
       return;
@@ -1515,7 +1544,7 @@
     const title = t("share.title", { heading, moment: at ? fullMomentWord(at) : "" });
     if (navigator.share && matchMedia("(pointer: coarse)").matches) {
       try {
-        const file = await postcard(plateOf(1024), shownStrip, heading, at ? fullMomentWord(at) : "").catch(() => null);
+        const file = await cardOf().catch(() => null);
         const card = file && navigator.canShare?.({ files: [file] }) ? { files: [file] } : {};
         await navigator.share({ title, url, ...card });
         return;
@@ -1817,7 +1846,8 @@
 <main
   class={{
     sky: true,
-    leaving: landed > 0.1,
+    leaving: landed > 0.25,
+    arrived: landed > 0.88,
     landed: landed > 0.55,
     choosing: choosing && sheet > 0,
     waiting: landed > 0.5 && !grown && !proxy,
@@ -1839,12 +1869,12 @@
     onpointercancel={release}
     onpointerleave={release}
   ></canvas>
-  {#if reading !== null && readHeight !== null && pointed}
+  {#if reading !== null && readHeight !== null}
     <p
       class="tag"
       aria-hidden="true"
-      style:left="{Math.min(W - 60, Math.max(60, pointed.x))}px"
-      style:top="{pointed.y}px"
+      style:top="{Math.max(small ? 84 : 92, spot.y - spot.r * 0.98)}px"
+      style:left="{Math.min(W - 14, spot.x + spot.r * 1.04)}px"
     >
       {round(readHeight).toLocaleString(locale)}{t("meter.unit")}
     </p>
@@ -1942,8 +1972,17 @@
       <p class="air">
         {here ? t("meter.air", { temp: signed(here.t, 1), humidity: Math.round(here.rh) }) : ""}
       </p>
-      <button class="capsule skip" onclick={finish} disabled={!grown} tabindex={landed > 0.04 ? -1 : 0}>
-        {t("falling.finish")}<svg class="go" viewBox="0 0 12 12" aria-hidden="true">
+      <button
+        class="capsule skip"
+        onclick={() => (gliding ? touched() : finish())}
+        disabled={!grown}
+        tabindex={landed > 0.04 ? -1 : 0}
+      >
+        {t(gliding ? "falling.stop" : "falling.finish")}<svg
+          class={["go", { off: gliding }]}
+          viewBox="0 0 12 12"
+          aria-hidden="true"
+        >
           <path d="m2.5 4.5 3.5 3.5 3.5-3.5" />
         </svg>
       </button>
@@ -2003,7 +2042,7 @@
         {#if said}
           <h2>{soft(said.title)}</h2>
           {#if skipped && !parcel && at && index > nowIndex && fates[nowIndex]?.ending === "none"}
-            <p>{soft(t("letter.skipped", { place: placeName, time: inSentence(at, thisYear) }))}</p>
+            <p>{soft(t("letter.skipped", { place: placeName, date: dateWord(at) }))}</p>
           {/if}
           {#each said.body as line (line)}<p>{soft(line)}</p>{/each}
           {#if empty && !parcel && nextSnow < 0}<p>{soft(t("letter.noNext"))}</p>{/if}
@@ -2050,7 +2089,7 @@
                 onclick={() => (sought ? openChooser("time") : void seek())}
               >
                 <b>{soft(t(seeking ? "letter.seeking" : sought ? "letter.choose" : "letter.seek"))}</b>{@render go()}
-                {#if !sought}<span>{t("letter.seekNote")}</span>{/if}
+                {#if !sought && !empty}<span>{t("letter.seekNote")}</span>{/if}
               </button>
             {/if}
           {/if}

@@ -64,6 +64,8 @@ export interface Stage {
   /** 前に頼んだ絵を、まだ描いている途中か。描くのが遅い端末で、仕事をためこまないために見る */
   readonly busy: boolean;
   draw(f: Frame): void;
+  /** 空も雪も入った一枚を、好きな大きさで描いて写す。画面のほうは、続けて描き直すこと */
+  scene(f: Frame): HTMLCanvasElement;
   /** 背景のない結晶だけの絵 */
   plate(f: Pick<Frame, "cells" | "now" | "steps" | "melt">, size: number, spin?: number): HTMLCanvasElement;
   /** 紙に刷るための線の絵 */
@@ -355,6 +357,17 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
       gl.deleteSync(fence);
       fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
+    },
+    scene(f) {
+      canvas.width = Math.round(f.width * f.dpr);
+      canvas.height = Math.round(f.height * f.dpr);
+      paintSky();
+      paint(f, false);
+      const out = document.createElement("canvas");
+      out.width = canvas.width;
+      out.height = canvas.height;
+      out.getContext("2d")?.drawImage(canvas, 0, 0);
+      return out;
     },
     plate(f, n, spin = Math.PI / 6) {
       const whole: Frame = {

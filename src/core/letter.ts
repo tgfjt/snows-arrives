@@ -80,7 +80,7 @@ export function growsAt(fate: Fate, h: number): boolean {
 }
 
 /** すきまがこれより少なければ、見た目は六角の板。これより多ければ、枝は細かく見える */
-const SOLID = 0.86;
+const SOLID = 0.93;
 /** ここまで詰まっていれば、枝というより、縁に切れこみのある大きな形に見える */
 const BROAD = 0.7;
 const LACY = 0.56;
@@ -128,9 +128,9 @@ export function layerLine(fate: Fate, h: number, full?: number): string {
   const early =
     full === undefined
       ? (s.r / Math.max(fate.size / 2, 0.03)) * cellsFor(fate.size) < 26
-      : full > SOLID || (s.r / Math.max(fate.size / 2, 0.03)) * cellsFor(fate.size) < 9;
+      : full > SOLID || (s.r / Math.max(fate.size / 2, 0.03)) * cellsFor(fate.size) < 5;
   // 乾いた空気でも、目に見えて痩せるまでは「小さくなる」とは言わない
-  if (kind === "dry" && s.r > (fate.size / 2) * 0.86) {
+  if ((kind === "dry" && s.r > (fate.size / 2) * 0.86) || (kind === "still" && s.air.rh < 90)) {
     return t("falling.layer.dryAir");
   }
   if (kind === "wide") {

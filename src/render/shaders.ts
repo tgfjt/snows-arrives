@@ -82,6 +82,8 @@ vec3 air(vec2 px){
   float d=cov*(.38+.62*smoothstep(.36,.62,f.r));float rim=max(cov-over,0.);
   /* 地平の見える高さでは、うすい雲が光を受けてたなびく */
   float thin=min(uHill,1.)*smoothstep(.4,.72,f.r)*smoothstep(.95,.3,px.y/uView.y);d=max(d,.75*thin);
+  /* 雲の層の下にも、遠くの雲がうすくかかる */
+  d=max(d,.34*smoothstep(.42,.72,f.r)*mix(.4,1.,uDay));
   float lit=clamp(f.g+rim*.55,0.,1.);
   vec3 shade=s.rgb*mix(.52,.46,uDay),bright=s.rgb*mix(1.8,1.5,uDawn)+uGlow*mix(vec3(.7,.95,1.2),vec3(1.12,.74,.84),uDawn)*mix(.016,.105,uDay);
   vec3 c=mix(s.rgb*(1.-.16*s.a),mix(shade,bright,smoothstep(.2,.85,lit)),d*.92);
@@ -106,7 +108,7 @@ vec3 land(vec2 px,vec3 col){
     float h=(ns(vec2(x*1.2,k))*.6+ns(vec2(x*2.7,k+4.))*.28+ns(vec2(x*7.,k+8.))*.12)*(.17-.045*k);
     float top=uView.y*(1.16-(.34-.075*k)*uHill-h*uHill);
     float a=smoothstep(-1.5-2.*k,1.5+2.*k,px.y-top);
-    vec3 c=mix(low,vec3(dot(low,Y))*mix(vec3(.66,.96,1.45),vec3(.96,.92,1.2),uDawn),.85)*(.78-.24*k)+uShade*vec3(.5,.9,1.3)*(.006+.012*k);
+    vec3 c=mix(low,vec3(dot(low,Y))*mix(vec3(.66,.96,1.45),vec3(.96,.92,1.2),uDawn),.85)*(mix(.78,1.5,uDay*step(8e4,uGround))-.24*k)+uShade*vec3(.5,.9,1.3)*(.006+.012*k);
     /* 雪が届く土地では、遠くの野にも雪がある */
     float roll=ns(vec2(px.x/60.+k*5.,(px.y-top)/16.));c=mix(c,mix(vec3(.7,.95,1.32),vec3(1.,.95,1.1),uDawn)*mix(mix(uShade,uLit,.04+(.26+.2*roll)*exp(-max(px.y-top,0.)/90.)+.3*exp(-max(px.y-top,0.)/22.)),uShade*vec3(.62,.8,1.05),.5-.22*k),step(uGround,8e4));
     c*=1.-.3*smoothstep(0.,uView.y*.2,px.y-top);
@@ -239,7 +241,7 @@ void main(){
     /* 氷が散らす光。輪郭のまわりだけ、空気がうすく明るむ */
     float halo=0.;for(int i=0;i<6;i++){float t=float(i)*1.0472+.4;halo+=F(d*.96+vec2(cos(t),sin(t))*uHalf*.075,top-4.6).r;}
     /* 明るい空と雪の前では、結晶のうしろがわずかに翳って、輪郭が立つ */
-    if(uPlate<.5)col*=1.-vec3(.5,.36,.2)*halo/6.*shown*uDay*mix(.45,1.1,bed.a);
+    if(uPlate<.5)col*=1.-vec3(.5,.36,.2)*halo/6.*shown*mix(.45,1.,uDay)*mix(.75+.35*uDawn,1.1,bed.a);
     if(uPlate<.5)col+=lamp*halo/6.*smoothstep(1.5,.8,far/uHalf)*mix(.035,.06,uDay)*shown;
     if(far<uHalf*1.02){
     vec4 f=F(d,base);float aa=max(fwidth(f.r)*.75,.012);float cover=smoothstep(.42-aa,.42+aa,f.r);
@@ -273,6 +275,17 @@ void main(){
       ice*=1.+plain*(.17*s6+1.2*(thru.g-.5));
       ice+=lamp*mix(.05,.07,uDay)*plain*pow(max(s6,0.),2.);
       ice+=lamp*mix(.13,.16,uDay)*plain*smoothstep(1.4,.3,off)*smoothstep(uHalf*.02,uHalf*.08,far);
+      /* 稜から斜めに枝分かれする浅い溝と、六角の段。本物の角板に見える、葉脈のような模様 */
+      float qa=(fract(pa/1.0472+.5)-.5)*1.0472;float th=abs(qa);
+      float along=far*sin(1.0472-th)/.866/uHalf,away=far*sin(th)/.866/uHalf;
+      float vk=along*8.5+.35*ns(vec2(along*9.,sec*3.));float vw=max(8.5*1.3/uHalf,1e-4);float vd=(fract(vk)-.5)/vw;
+      float vein=(smoothstep(1.7,.2,abs(vd-.9))-.75*smoothstep(1.7,.2,abs(vd+.9)))*smoothstep(.02,.05,away)*smoothstep(.62*along+.02,.2*along,away)*smoothstep(.1,.2,along);
+      ice+=lamp*mix(.05,.068,uDay)*plain*vein;
+      float edge=dot(d,fn)/uHalf;float hexes=0.;for(int i=0;i<3;i++){float h0=(.17+.155*float(i)+.03*h1(vec2(uSteps,float(i))));float e0=(edge-h0)*uHalf;
+        hexes+=(smoothstep(2.2,.2,abs(e0-1.))*(.35+.65*max(s6,0.))-.8*smoothstep(2.2,.2,abs(e0+1.2)))*(1.-.2*float(i));}
+      ice+=lamp*mix(.07,.095,uDay)*plain*hexes;
+      /* 着いた場面でも、結晶が空より明るく立つ */
+      ice+=lamp*mix(.02,.05,uDay)*flatly*uAlive;
       ice+=lamp*mix(.02,.025,uDay)*plain*(s6+.35)*smoothstep(.55,1.,tier)*smoothstep(.3,.08,dw);
       /* 斜めの縁と平らな所の境目に走る、細い光の線 */
       float inner=exp(-pow((depth-6.5)/1.1,2.))*smoothstep(7.,11.,uCells*.12+depth*.6+3.);
@@ -326,7 +339,7 @@ void main(){
       /* 着いたときに舞い上がる粉雪 */
       if(uPuff>0.&&uPuff<1.){float q=0.;
         for(int i=0;i<52;i++){float k=float(i);float r=h1(vec2(k,2.)),v=h1(vec2(k,5.));
-          vec2 c=vec2(uCentre.x+(r-.5)*uHalf*1.3+(r-.5)*uPuff*190.,uGround+uHalf*.13-(34.+78.*v)*(uPuff*4.4-uPuff*uPuff*4.6)+6.);
+          vec2 c=vec2(uCentre.x+(r-.5)*uHalf*1.3+(r-.5)*uPuff*190.,uGround+uHalf*.13-(34.+78.*v)*(uPuff*4.4-uPuff*uPuff*4.6)+6.+14.*(1.-smoothstep(0.,.08,uPuff)));
           q+=smoothstep(1.8+4.6*v*v,.2,length(px-c))*(1.-uPuff);}
         col+=uGlow*q*mix(.45,.85,uDay);}
     }

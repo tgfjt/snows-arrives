@@ -23,7 +23,7 @@ export const SLOTS = {
   "opening.tinySnowNow": ["place", "time"],
   "falling.remaining": ["distance", "duration"],
   "calendar.tick": ["hour"],
-  "letter.skipped": ["place", "time"],
+  "letter.skipped": ["place", "date"],
   "letter.shape.wide": ["temp"],
   "falling.tab": ["height", "heading"],
   "falling.spoken": ["height", "temp", "layer"],

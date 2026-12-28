@@ -145,8 +145,16 @@
       <h2 id="places-title" class={{ sole: aim === "place" }}>
         {t(aim === "place" ? "places.placeTitle" : "places.timeTitle")}
       </h2>
-      <button class="shut" onclick={() => dialog.close()} aria-label={t("places.close")}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
+      <button
+        class={["shut", { done: aim === "time" }]}
+        onclick={() => dialog.close()}
+        aria-label={t(aim === "time" ? "places.done" : "places.close")}
+      >
+        {#if aim === "time"}
+          {t("places.done")}
+        {:else}
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
+        {/if}
       </button>
       {#if aim === "place"}
         <form
@@ -321,6 +329,19 @@
     display: grid;
     place-items: center;
     border-radius: 50%;
+  }
+  /* 選び終えたことを決めるボタン */
+  .done {
+    width: auto;
+    margin: 0 0 0 6px;
+    padding: 0 18px;
+    border-radius: 22px;
+    color: #0a1826;
+    background: #f4f8fc;
+    font-weight: 500;
+  }
+  .done:hover {
+    background: #fff;
   }
   .reset {
     font-weight: 500;
