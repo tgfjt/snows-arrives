@@ -349,8 +349,8 @@
     const top = area.top - (block.closest("section")?.getBoundingClientRect().top ?? 0);
     ink = { x: area.left, y: top, w: area.width, h: area.height };
     if (beside) {
-      const r = Math.min((area.left - 40) * 0.44, (H - 76 - 18) * 0.5);
-      rest = { x: area.left * 0.5, y: 72 + r, r };
+      const r = Math.max(60, Math.min((W - area.right) * 0.42, (H - 64 - 18) * 0.5));
+      rest = { x: (area.right + W) / 2, y: H - 12 - r * 0.8, r };
       return;
     }
     const from = small ? 78 : 92;
@@ -403,7 +403,8 @@
         cells += (whole * 1.01 - cells) * land;
       }
     }
-    let cx = W * 0.5 + (rest.x - W * 0.5) * land;
+    const cx0 = beside ? W * 0.66 : W * 0.5;
+    let cx = cx0 + (rest.x - cx0) * land;
     let y = cy + (rest.y - cy) * land + bounce(land);
     if (aside > 0.001 && sheet) {
       // 下から出る紙の上に残った所へ収める。時刻を変えた結果が、その場で見える

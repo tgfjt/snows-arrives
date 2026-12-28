@@ -429,11 +429,12 @@ nav a {
   margin: 28px 0 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 .failed li button {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
   text-align: left;
   font-size: 13px;
@@ -453,6 +454,8 @@ nav a {
   display: block;
   width: 100%;
   height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
 }
 
 /* ---- 知らせ ---- */
@@ -559,6 +562,9 @@ nav a {
   }
 }
 @media (max-width: 359px) {
+  .failed li b {
+    font-size: 14px;
+  }
   .number b {
     font-size: 44px;
   }
@@ -585,11 +591,21 @@ nav a {
 }
 /* 背の低い画面 */
 @media (max-height: 560px) and (orientation: landscape) {
+  :root {
+    --edge: 28px;
+  }
+  .sky > header,
+  nav {
+    top: 0;
+    padding-top: 0;
+  }
+  .sky > header {
+    top: 10px;
+  }
   .card {
-    left: 52%;
-    bottom: auto;
-    top: 64px;
-    max-width: none;
+    right: auto;
+    width: min(424px, 60vw);
+    bottom: 18px;
   }
   .card h2 {
     font-size: 20px;
@@ -607,13 +623,19 @@ nav a {
   }
   .onward {
     margin-top: 2px;
-    gap: 0 20px;
+    gap: 0 16px;
+  }
+  .link {
+    font-size: 14px;
   }
   .number b {
     font-size: 40px;
   }
   .skip {
-    top: 8px;
+    position: fixed;
+    top: auto;
+    right: var(--edge);
+    bottom: 16px;
   }
   .layer {
     font-size: 16px;
@@ -621,6 +643,27 @@ nav a {
   }
   .gauge {
     bottom: 12px;
+    width: calc(64vw - 40vh - var(--edge));
+  }
+  .failed {
+    width: calc(100vw - var(--edge) * 2);
+    bottom: 12px;
+  }
+  .failed ul {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 46%;
+  }
+  .failed h2,
+  .failed p {
+    max-width: 48%;
+  }
+}
+/* 触れて読む説明は、結晶の横に出る表示だけにする */
+@media (max-height: 340px) and (orientation: landscape) {
+  .card .touch {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
