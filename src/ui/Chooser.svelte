@@ -7,6 +7,8 @@
 
   interface Props {
     open: boolean;
+    /** 場所を選ぶ面か、日時を選ぶ面か */
+    aim: "place" | "time";
     place: Place | null;
     date: string;
     /** いま見ている空の日 */
@@ -27,6 +29,7 @@
   }
   let {
     open,
+    aim,
     place,
     date,
     shown,
@@ -139,39 +142,59 @@
     }}
   >
     <header>
-      <h2 id="places-title" class="sr">{t("places.title")}</h2>
+      <h2 id="places-title" class={{ sole: aim === "place" }}>
+        {t(aim === "place" ? "places.placeTitle" : "places.timeTitle")}
+      </h2>
       <button class="shut" onclick={() => dialog.close()} aria-label={t("places.close")}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
       </button>
-      <form
-        onsubmit={(e) => {
-          e.preventDefault();
-          if (found[0]) onplace(found[0]);
-        }}
-      >
-        <label class="sr" for="place-search">{t("places.search")}</label>
+      {#if aim === "place"}
+        <form
+          onsubmit={(e) => {
+            e.preventDefault();
+            if (found[0]) onplace(found[0]);
+          }}
+        >
+          <label class="sr" for="place-search">{t("places.search")}</label>
+          <input
+            id="place-search"
+            type="search"
+            autocomplete="off"
+            placeholder={t("places.searchExample")}
+            onfocus={() => (typing = true)}
+            value={text}
+            oninput={(e) => void search(e.currentTarget.value)}
+          />
+        </form>
+      {:else}
         <input
-          id="place-search"
-          type="search"
-          autocomplete="off"
-          placeholder={t("places.searchExample")}
-          onfocus={() => (typing = true)}
-          value={text}
-          oninput={(e) => void search(e.currentTarget.value)}
+          id="sky-date"
+          type="date"
+          aria-label={t("places.date")}
+          {min}
+          {max}
+          value={date || shown}
+          onchange={(e) => pickDate(e.currentTarget.value)}
         />
-      </form>
+      {/if}
     </header>
 
     {#if trouble}<p class="note" role="alert">{trouble}</p>{/if}
 
-    {#if searched}
+    {#if aim === "time"}
+      {#if start !== null && place}
+        <Week {fates} {start} {offset} lat={place.lat} lon={place.lon} {now} {index} onpick={onhour} />
+      {/if}
+      {#if date}<button class="reset" onclick={() => ondate("")}>{t("places.dateReset")}</button>{/if}
+      {#if dateNote}<p class="note" role="alert">{dateNote}</p>{/if}
+    {:else if searched}
       {#if found.length > 0}
         <ul>
           {#each found as p (`${p.name}${p.lat}${p.lon}`)}
             <li>
               <button onclick={() => onplace(p)}>
                 <b>{p.name}</b>
-                <span>{p.note ?? p.tz.split("/").at(-1)?.replaceAll("_", " ")}</span>
+                {#if p.note}<span>{p.note}</span>{/if}
               </button>
             </li>
           {/each}
@@ -180,23 +203,6 @@
         <p class="note">{t("places.notFound")}</p>
       {/if}
     {:else}
-      {#if start !== null && place}
-        <Week {fates} {start} {offset} lat={place.lat} lon={place.lon} {now} {index} onpick={onhour} />
-      {/if}
-      <div class="when">
-        <label for="sky-date">{t("places.date")}</label>
-        <input
-          id="sky-date"
-          type="date"
-          {min}
-          {max}
-          value={date || shown}
-          onchange={(e) => pickDate(e.currentTarget.value)}
-        />
-        {#if date}<button class="reset" onclick={() => ondate("")}>{t("places.dateReset")}</button>{/if}
-        {#if dateNote}<p class="note" role="alert">{dateNote}</p>{/if}
-      </div>
-
       <div class="locate">
         <button class="here" onclick={() => void locate()} disabled={locating}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 4.5 4.5 11l6.6 1.9L13 19.5z" /></svg>
@@ -216,15 +222,17 @@
         {/each}
       </ul>
     {/if}
-    <p class="source">
-      {#each pieces("places.source") as p, i (i)}
-        {#if p.tag && p.tag in LINKS}
-          <a href={LINKS[p.tag]} target="_blank" rel="noreferrer">{p.text}</a>
-        {:else}
-          {p.text}
-        {/if}
-      {/each}
-    </p>
+    {#if aim === "place"}
+      <p class="source">
+        {#each pieces("places.source") as p, i (i)}
+          {#if p.tag && p.tag in LINKS}
+            <a href={LINKS[p.tag]} target="_blank" rel="noreferrer">{p.text}</a>
+          {:else}
+            {p.text}
+          {/if}
+        {/each}
+      </p>
+    {/if}
   </div>
 </dialog>
 
@@ -269,12 +277,18 @@
     z-index: 1;
     top: 0;
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr auto auto;
     align-items: center;
-    gap: 0 6px;
+    gap: 8px 6px;
     margin: 0 -28px -12px;
     padding: 14px 28px 10px;
     background: var(--panel);
+  }
+  h2 {
+    white-space: nowrap;
+    margin: 0;
+    font-size: 18px;
+    font-weight: 500;
   }
   h3 {
     margin: 0 0 -20px;
@@ -290,7 +304,15 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
+  #sky-date {
+    grid-column: 2;
+    grid-row: 1;
+    width: auto;
+    font-size: 16px;
+  }
   .shut {
+    grid-column: 3;
+    grid-row: 1;
     width: 44px;
     height: 44px;
     margin-right: -10px;
@@ -302,18 +324,10 @@
     font-weight: 500;
   }
   form {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .when {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    align-items: center;
-    gap: 8px 16px;
-    margin-top: -8px;
-  }
-  .when .note {
     grid-column: 1 / -1;
+  }
+  .sole {
+    grid-column: 1 / 3;
   }
   label {
     font-size: 16px;
@@ -321,6 +335,7 @@
   input:not([type="range"]) {
     font: inherit;
     font-size: 17px;
+    font-weight: 500;
     color: inherit;
     background: color-mix(in srgb, var(--panel-ink) 9%, transparent);
     border: 0;
@@ -335,7 +350,7 @@
   }
   input::placeholder {
     color: inherit;
-    opacity: 0.72;
+    opacity: 0.86;
   }
   .here {
     display: inline-flex;
@@ -396,6 +411,15 @@
   li span {
     font-size: 15px;
     font-weight: 500;
+  }
+  @media (max-width: 359px) {
+    h2 {
+      font-size: 16px;
+    }
+    #sky-date {
+      padding: 0 8px;
+      font-size: 16px;
+    }
   }
   /* 狭い画面では、下から出る面にして、上に空を残す */
   @media (max-width: 767px), (max-width: 900px) and (orientation: portrait) {

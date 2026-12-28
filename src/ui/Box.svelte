@@ -37,7 +37,7 @@
         s,
         sky: gradient(stripOf(got.sky, fate.top)),
         when: momentIn(l, new Date().getFullYear()),
-        shape: shapeWord(fate),
+        shape: t("box.size", { shape: shapeWord(fate), size: fate.size.toFixed(1) }),
         kept: t("box.saved", { date: keptAt(s.saved) }),
       },
     ];
@@ -82,7 +82,7 @@
       </div>
     </div>
   {:else if tiles}
-    <p class="lead">{t("box.lead")}</p>
+    <p class="lead">{soft(t("box.lead"))}</p>
     <ul class={{ few: tiles.length < 3 }}>
       {#each tiles as c (c.s.id)}
         <li style:background={c.sky}>
@@ -143,6 +143,8 @@
   .lead {
     margin: 0;
     padding: 4px 40px 18px;
+    font-weight: 500;
+    word-break: keep-all;
   }
   ul {
     list-style: none;

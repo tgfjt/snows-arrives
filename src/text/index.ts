@@ -13,6 +13,8 @@ export type LinesKey = Exclude<Leaves<typeof ja, Array<string>>, TextKey>;
 export const SLOTS = {
   "header.heading": ["place"],
   "header.headingLabel": ["heading"],
+  "header.momentLabel": ["moment"],
+  "box.size": ["shape", "size"],
   "header.forecast": ["moment"],
   "opening.now": ["place", "height"],
   "opening.forecast": ["place", "height"],

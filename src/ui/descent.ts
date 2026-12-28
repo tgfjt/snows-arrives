@@ -34,7 +34,7 @@ function wander(x: number): number {
 }
 
 /** 着いた結晶の向き。二本の枝の先が雪に載り、少しだけ傾く */
-const REST = 0.07;
+const REST = 0.11;
 /** 結晶は六回対称なので、これだけ回ると元の姿に重なる */
 const SIXTH = Math.PI / 3;
 

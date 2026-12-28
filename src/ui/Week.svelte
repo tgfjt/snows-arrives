@@ -177,6 +177,7 @@
     display: grid;
     text-align: center;
     font-size: 16px;
+    font-weight: 500;
     line-height: 1.5;
     font-variant-numeric: tabular-nums;
   }
@@ -291,8 +292,7 @@
     background: color-mix(in srgb, var(--panel-ink) 7%, transparent);
   }
   .days button[aria-current] {
-    color: #0a1826;
-    background: var(--panel-ink);
+    background: color-mix(in srgb, var(--panel-ink) 20%, transparent);
   }
   .days b {
     font-size: 18px;
@@ -319,6 +319,7 @@
     height: 22px;
     margin-top: 23px;
     font-size: 14px;
+    font-weight: 500;
     line-height: 22px;
   }
   .ticks span {
@@ -331,6 +332,7 @@
   }
   small {
     font-size: 14px;
+    font-weight: 500;
   }
   input {
     position: absolute;

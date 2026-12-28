@@ -102,7 +102,7 @@ export function layerLine(fate: Fate, h: number): string {
   // 0℃より暖かい空気では、融けはじめる前でも「伸びている」とは言わない
   const kind = s.air.t > 0 ? "still" : shapeOf(fate, fate.steps.indexOf(s));
   // 角が枝に伸びて見えるまでは、六角の板。そのあとは、板とは言わない
-  const early = (s.r / Math.max(fate.size / 2, 0.03)) * cellsFor(fate.size) < 15;
+  const early = (s.r / Math.max(fate.size / 2, 0.03)) * cellsFor(fate.size) < 26;
   if (kind === "plate" || ((kind === "fern" || kind === "sector") && early)) {
     return t(early ? "falling.layer.plate" : "falling.layer.wide");
   }

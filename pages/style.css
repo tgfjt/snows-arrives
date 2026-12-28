@@ -89,10 +89,10 @@ button:disabled {
 }
 .where {
   display: block;
-  min-height: 44px;
+  min-height: 40px;
   max-width: calc(100% - 150px);
   margin-left: -10px;
-  padding: 7px 10px 6px;
+  padding: 7px 10px 2px;
   text-align: left;
   border-radius: 10px;
 }
@@ -128,7 +128,8 @@ h1 svg,
   translate: 0 3px;
 }
 .moment {
-  margin: 1px 0 0;
+  margin: 0;
+  line-height: 26px;
   display: flex;
   flex-wrap: wrap;
   gap: 0 14px;
@@ -138,6 +139,9 @@ h1 svg,
   width: fit-content;
 }
 .time {
+  margin-left: -10px;
+  padding: 0 10px 12px;
+  font-weight: 500;
   white-space: nowrap;
 }
 nav {
@@ -186,7 +190,7 @@ nav a {
   position: fixed;
   z-index: 1;
   inset: 0 0 0 auto;
-  width: 76px;
+  width: 104px;
   color: var(--ink);
   pointer-events: none;
   overflow: hidden;
@@ -200,7 +204,7 @@ nav a {
   padding-right: 12px;
   width: 100%;
   text-align: right;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   line-height: 20px;
   font-variant-numeric: tabular-nums;
@@ -208,11 +212,8 @@ nav a {
   border-bottom: 1px solid currentColor;
   border-image: linear-gradient(90deg, transparent 45%, currentColor) 1;
 }
-.scale span {
-  transition: opacity 0.2s;
-}
 .scale .behind {
-  border-image: linear-gradient(90deg, transparent 82%, currentColor 82%) 1;
+  border-image: linear-gradient(90deg, transparent 78%, currentColor 78%) 1;
 }
 .scale .off span,
 .scale .behind span {
@@ -224,10 +225,10 @@ nav a {
   position: absolute;
   right: 0;
   top: 21px;
-  width: 9px;
+  width: 12px;
   height: var(--gap);
   background: repeating-linear-gradient(transparent 0 calc(var(--gap) / 5 - 1px), currentColor 0 calc(var(--gap) / 5));
-  opacity: 0.65;
+  opacity: 0.8;
 }
 .choosing .scale {
   visibility: hidden;
@@ -527,6 +528,7 @@ nav a {
 }
 .wait p {
   margin: 0;
+  font-weight: 500;
 }
 .wait i {
   display: block;
@@ -548,6 +550,7 @@ nav a {
   overflow-wrap: anywhere;
 }
 .failed p {
+  font-weight: 500;
   word-break: keep-all;
   overflow-wrap: anywhere;
   margin: 0 0 20px;
@@ -580,6 +583,7 @@ nav a {
   word-break: keep-all;
 }
 .shelf li span {
+  font-weight: 500;
   white-space: pre-line;
 }
 .shelf li img {
@@ -660,9 +664,19 @@ nav a {
   .sky > header {
     top: max(10px, env(safe-area-inset-top));
   }
+  /* 下の日時のボタンと、押せる範囲が重ならない高さ */
   nav {
-    top: 0;
+    top: 2px;
     gap: 6px;
+  }
+  nav .icon {
+    height: 40px;
+  }
+  nav a {
+    line-height: 40px;
+  }
+  .where {
+    min-height: 42px;
   }
   .where {
     max-width: calc(100% - 166px);
@@ -676,6 +690,9 @@ nav a {
   }
   h1 {
     font-size: 21px;
+  }
+  h1:not(.long) {
+    white-space: nowrap;
   }
   h1.long {
     font-size: 18px;
@@ -699,9 +716,6 @@ nav a {
   }
 }
 @media (max-width: 359px) {
-  .moment {
-    margin-top: 8px;
-  }
   .card p {
     font-size: 14px;
   }
@@ -746,8 +760,11 @@ nav a {
   .onward b {
     font-size: 14px;
   }
+  .onward button {
+    padding-right: 8px;
+  }
   .onward button + button {
-    margin-left: 10px;
+    margin-left: 0;
     padding-left: 10px;
   }
 }

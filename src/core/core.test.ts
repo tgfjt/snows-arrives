@@ -481,7 +481,7 @@ describe("落下", () => {
       last = d.spin;
     }
     const sixth = Math.PI / 3;
-    const off = (d.spin - 0.07) / sixth;
+    const off = (d.spin - 0.11) / sixth;
     expect(off).toBeCloseTo(Math.round(off), 9);
   });
   it("まわりの雪の速さは、落ちる速さだけで決まる", () => {

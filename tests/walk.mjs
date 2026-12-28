@@ -77,7 +77,7 @@ const steps = {
   },
   /** 記録の i 番目の時刻へ。記録は東京の 12 月 25 日午前 9 時から始まる */
   hour: async (p, i) => {
-    await p.locator(".where").click();
+    await p.locator(".time").click();
     await p
       .locator(".days button")
       .nth(Math.floor((9 + i) / 24))
@@ -387,7 +387,7 @@ const walks = {
     const url = await p.evaluate(() => navigator.clipboard.readText());
     const q = await t.open({ url, mock: { status: 500 } });
     eq(await storyOf(q), letter, "届いた空の手紙が違う");
-    ok((await steps.text(q, ".where")).includes(ja.status.received), "届いた空の印");
+    ok((await steps.text(q, ".moment")).includes(ja.status.received), "届いた空の印");
     await t.shot(q, "received");
     const broken = await t.open({ url: url.slice(0, -6), raw: true });
     await broken.getByText(ja.notice.brokenLinkAtOpen).waitFor();
@@ -507,7 +507,7 @@ const walks = {
   },
   async 日付を選ぶ(t) {
     const p = await t.open({});
-    await p.locator(".where").click();
+    await p.locator(".time").click();
     ok(!/\d年/.test(await p.locator(".week .hour p").innerText()), "今年の空に年が付いている");
     await p.locator("#sky-date").fill("2024-01-20");
     await p.waitForTimeout(1500);
@@ -519,7 +519,7 @@ const walks = {
     // 選んだ日の 0 時台から始まり、今年でなければ年も出る
     const day = await steps.when(p);
     ok(day.startsWith("2024年1月20日"), `選んだ日ではない ${day}`);
-    await p.locator(".where").click();
+    await p.locator(".time").click();
     await p.waitForTimeout(500);
     ok((await p.locator(".week .hour p").innerText()).includes("2024年"), "過去の空に年がない");
     await t.shot(p, "past-date");
@@ -535,7 +535,7 @@ const walks = {
     const p = await t.open({ store, sky: "nagaoka" });
     const when = await steps.when(p);
     ok(/時45分/.test(when), `分がない ${when}`);
-    await p.locator(".where").click();
+    await p.locator(".time").click();
     await p.locator("#sky-date").fill("2024-01-20");
     await p.waitForFunction(() =>
       document.querySelector(".moment")?.innerText.replaceAll(/\s/g, "").includes("2024年1月20日"),
@@ -552,14 +552,14 @@ const walks = {
     await from.getByRole("button", { name: ja.tools.copied }).waitFor();
     const url = await from.evaluate(() => navigator.clipboard.readText());
     const p = await t.open({ url });
-    await p.locator(".where").click();
+    await p.locator(".time").click();
     await p.locator("#sky-date").fill("2024-01-20");
     await p.waitForFunction(() =>
       document.querySelector(".moment")?.innerText.replaceAll(/\s/g, "").includes("2024年1月20日"),
     );
     ok((await steps.text(p, ".where")).includes(above("札幌")), "届いた空の場所ではなくなった");
     ok(t.asked.at(-1).includes("latitude=43.06"), `札幌で尋ねていない ${t.asked.at(-1)}`);
-    await p.waitForFunction((s) => !document.querySelector(".where").innerText.includes(s), ja.status.received);
+    await p.waitForFunction((s) => !document.querySelector(".moment").innerText.includes(s), ja.status.received);
   },
   async 待つあいだの題(t) {
     const p = await t.open({ sky: "nagaoka", hour: 120 });
@@ -606,7 +606,7 @@ const walks = {
     await t.shot(p, "failed");
     await p.locator(".failed .shelf button").first().click();
     await steps.ready(p);
-    ok((await steps.text(p, ".where")).includes(ja.status.bundled), "見本の空なのに、そう言っていない");
+    ok((await steps.text(p, ".moment")).includes(ja.status.bundled), "見本の空なのに、そう言っていない");
     const m = await t.open({ mock: { status: 500 }, raw: true, w: 390, h: 844, touch: true });
     await m.getByRole("heading", { name: ja.failed.title }).waitFor({ timeout: 20_000 });
     await t.shot(m, "failed-mobile");
@@ -672,6 +672,7 @@ const walks = {
     }
     for (const want of [
       ja.header.headingLabel,
+      ja.header.momentLabel,
       ja.tools.soundOn,
       ja.tools.box,
       ja.reading.label,
@@ -684,7 +685,7 @@ const walks = {
         `Tab で届かない: ${want} / ${names}`,
       );
     }
-    await p.locator(".where").focus();
+    await p.locator(".time").focus();
     await p.keyboard.press("Enter");
     await p.locator("dialog[open]").waitFor();
     await p.locator(".strip input").focus();
@@ -694,7 +695,7 @@ const walks = {
     await p.keyboard.press("Escape");
     await p.waitForTimeout(200);
     eq(await p.locator("dialog[open]").count(), 0, "Esc で閉じない");
-    ok(await p.evaluate(() => document.activeElement.classList.contains("where")), "焦点が戻らない");
+    ok(await p.evaluate(() => document.activeElement.classList.contains("time")), "焦点が戻らない");
     await steps.ready(p);
     await steps.at(p, 2);
     await p.locator(".handle").focus();
@@ -819,7 +820,7 @@ const walks = {
       await cdp.send("HeapProfiler.collectGarbage");
       return (await cdp.send("Runtime.getHeapUsage")).usedSize / 1e6;
     };
-    await p.locator(".where").click();
+    await p.locator(".time").click();
     const turn = async (n) => {
       for (let i = 0; i < n; i++) {
         await p.locator(".strip input").fill(String((i * 7) % 24));

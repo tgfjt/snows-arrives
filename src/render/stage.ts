@@ -19,6 +19,8 @@ export interface Frame {
   now: number;
   /** まわりの雪と霧が流れた量 px */
   flow: number;
+  /** 雲の形を空ごとに変える数 */
+  seed: number;
   /** 速く落ちるときの、雪の伸び */
   streak: number;
   /** 揺れの位相 */
@@ -202,8 +204,8 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
   };
 
   const paintFog = (f: Frame): void => {
-    const w = Math.ceil(f.width / 8);
-    const h = Math.ceil(f.height / 8);
+    const w = Math.ceil(f.width / 6);
+    const h = Math.ceil(f.height / 6);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, fog);
     if (fogged !== `${w}x${h}`) {
@@ -218,6 +220,7 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
     gl.uniform2f(mist.at("uGrid"), w, h);
     gl.uniform2f(mist.at("uLight"), ...f.light);
     gl.uniform1f(mist.at("uFlow"), f.flow);
+    gl.uniform1f(mist.at("uSeed"), f.seed);
     gl.bindTexture(gl.TEXTURE_2D, null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -364,6 +367,7 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
         spin,
         at: 1,
         flow: 0,
+        seed: 0,
         text: [NOWHERE, NOWHERE, NOWHERE],
         ground: 9e4,
         hill: 0,

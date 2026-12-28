@@ -195,6 +195,12 @@
   let hinting = $state(false);
   let toast = $state<Note | null>(null);
   let choosing = $state(false);
+  /** 選ぶ面で選ぶもの */
+  let aim = $state<"place" | "time">("place");
+  /** 面を開いているあいだに、時刻を替えたか */
+  let picked = false;
+  /** 雪の降る場所を探して、見つからなかったか */
+  let sought = $state(false);
   let box = $state.raw<Array<Specimen>>([]);
   let sound = $state(false);
   /** 触れて読んでいる高さ。0 = 雲のてっぺん、1 = 地上 */
@@ -383,7 +389,8 @@
       rest = { x: (area.right + W) / 2, y: H - 12 - r * 0.8, r };
       return;
     }
-    const from = small ? 74 : 92;
+    const when = document.querySelector(".sky > header .moment")?.getBoundingClientRect();
+    const from = small ? Math.max(74, (when?.top ?? 0) + 22) : 92;
     const room = top - from - (snowy ? 34 : 22);
     const r = Math.max(60, Math.min(W * 0.42, room * 0.5));
     rest = { x: W * 0.5, y: from + room * 0.5, r };
@@ -412,7 +419,7 @@
     }
     // 狭い画面では、題と計器のあいだに収める
     const room = H - 84 - 236;
-    const full = small ? Math.min(W * 0.355, room * 0.48) : Math.min(W * 0.36, H * 0.38);
+    const full = small ? Math.min(W * 0.335, room * 0.48) : Math.min(W * 0.36, H * 0.38);
     const u = empty ? 1 : (fallPx ? Math.min(1, Math.max(0, fall.pos / fallPx)) : 0) * reach;
     const land = zoneAt(fall.pos);
     const cy = small ? 84 + room * 0.5 : H * 0.48;
@@ -539,7 +546,7 @@
       readU += (reading - readU) * (1 - Math.exp(-dt / (readGlow < 0.2 ? 0.001 : 0.06)));
     }
     const push = choosing && (sheet || W > 900) ? 1 : 0;
-    rewound = peak ? Math.min(1, rewound + (still ? 1 : Math.min(0.4, raw / 1000) / 2.6)) : 0;
+    rewound = peak ? Math.min(1, rewound + (still ? 1 : Math.min(0.4, raw / 1000) / 2.2)) : 0;
     peakGlow = easeBoth(rewound);
     aside += (push - aside) * (1 - Math.exp(-dt / (still ? 0.001 : 0.16)));
     // 着いた姿から見せるときは、育ちきるまで待つ。途中の小さな結晶を見せない
@@ -561,7 +568,7 @@
       vanished = now;
     }
     wasThere = there;
-    if (lost() && !peak && landed >= 0.97 && (still || now - landAt > 1900)) {
+    if (lost() && !peak && landed >= 0.97 && (still || now - landAt > 700)) {
       // 消えたところ、雨粒になったところを見せてから、いちばん大きかったときの姿に戻す
       peak = true;
     }
@@ -672,7 +679,7 @@
     for (const p of scale.children as HTMLCollectionOf<HTMLElement>) {
       const dy = Number(p.dataset.h) * -perMetre + h * perMetre - 10;
       const wide = Math.sqrt(Math.max(0, (v.radius * 1.06) ** 2 - Math.max(0, Math.abs(dy) - 10) ** 2));
-      p.classList.toggle("behind", v.cx + wide > W - 76);
+      p.classList.toggle("behind", v.cx + wide > W - 82);
       // 上と下の端では、薄れた数字を残さず、はっきり消す
       const y = v.cy + dy;
       p.classList.toggle("off", y < 100 || y > H - (small ? 336 : 130));
@@ -726,6 +733,7 @@
       at: lost() ? (v.u + (1 - v.u) * v.land) * (1 - peakGlow) + biggest * peakGlow : v.u + (readU - v.u) * readGlow,
       now: until,
       flow: fall.flow,
+      seed: sky ? Math.abs(sky.lat * 7.3 + sky.lon * 3.1 + sky.time / 5400) % 61 : 7,
       streak: Math.min(1.4, Math.abs(fall.v) / 2400),
       sway: fall.sway,
       read: readU,
@@ -737,8 +745,12 @@
       spark: still ? 0 : (performance.now() - vanished) / 1900,
       ground: snowy ? crest() + run - fall.pos : 9e4,
       sun: [W * 0.76, Math.min(H * 0.27, (72 + ink.y) / 2), empty && ink.y > 170 ? smooth(-7, 2, sun) * clear : 0],
-      hill: empty ? 2.05 : reach < 1 ? 1.62 * smooth(0.1, 1, v.land) * (1 - peakGlow) : smooth(0.62, 1, v.u),
-      puff: still || !snowy ? 0 : (performance.now() - landAt) / 1700,
+      hill: empty
+        ? 2.05
+        : reach < 1
+          ? 1.62 * smooth(0.1, 1, v.land) * (1 - peakGlow)
+          : 1.42 * smooth(0.55, 1, v.u) + 0.24 * v.land,
+      puff: still || !snowy ? 0 : (performance.now() - landAt) / 2400,
       text: words(),
       alive:
         fate?.ending === "none"
@@ -1032,6 +1044,7 @@
     const retry = phase === "failed";
     asked = exact;
     const ask = ++asking;
+    sought = false;
     parcel = null;
     place = p;
     date = day;
@@ -1178,6 +1191,7 @@
   }
   function choose(p: Place) {
     choosing = false;
+    picked = false;
     guessed = false;
     try {
       localStorage.setItem("place", JSON.stringify(p));
@@ -1189,9 +1203,19 @@
   }
   /** 時刻を替えるときに引きつぐ、落ちた割合。雪のない空では、その前の値を覚えておく */
   let fallen = 0;
-  function openChooser() {
+  function openChooser(what: "place" | "time") {
     reading = null;
+    aim = what;
+    picked = false;
     choosing = true;
+  }
+  function closeChooser() {
+    choosing = false;
+    // 落ちる途中で時刻を替えたら、その結晶ができた高さから見せる
+    if (picked && !empty && fallen < 0.6) {
+      start();
+    }
+    picked = false;
   }
   function pick(i: number) {
     touched();
@@ -1202,6 +1226,7 @@
     keep = fallen;
     index = i;
     timed = true;
+    picked = true;
   }
   function jump(i: number) {
     seed = 1;
@@ -1228,6 +1253,7 @@
           return;
         }
       }
+      sought = true;
       say(t("notice.noSnowAnywhere"));
     } finally {
       seeking = false;
@@ -1453,7 +1479,7 @@
   /** コピーできたことは、押したボタンの字で伝える */
   function tellCopied() {
     copied = true;
-    spoken = t("notice.copied");
+    say(t("notice.copied"));
     clearTimeout(copiedTimer);
     copiedTimer = setTimeout(() => (copied = false), 4000);
   }
@@ -1755,18 +1781,25 @@
   <header>
     <button
       class="where"
-      onclick={openChooser}
+      onclick={() => openChooser("place")}
       aria-haspopup="dialog"
-      aria-label={t("header.headingLabel", {
-        heading: [heading, moment, status].filter(Boolean).join(" "),
-      })}
+      aria-label={t("header.headingLabel", { heading })}
     >
       <h1 class={{ long: heading.length > 7 }}>{heading}{@render down()}</h1>
-      <span class="moment">
-        {#if moment}<span class="time">{moment}{@render down()}</span>{/if}
-        {#if status}<span class="status">{status}</span>{/if}
-      </span>
     </button>
+    <p class="moment">
+      {#if moment}
+        <button
+          class="time"
+          onclick={() => openChooser("time")}
+          aria-haspopup="dialog"
+          aria-label={t("header.momentLabel", { moment })}
+        >
+          {moment}{@render down()}
+        </button>
+      {/if}
+      {#if status}<span class="status">{status}</span>{/if}
+    </p>
     <nav>
       <button
         class="icon"
@@ -1876,6 +1909,7 @@
         {#if said}
           <h2>{soft(said.title)}</h2>
           {#each said.body as line (line)}<p>{soft(line)}</p>{/each}
+          {#if empty && !parcel && nextSnow < 0}<p>{soft(t("letter.noNext"))}</p>{/if}
         {/if}
         {#if fate.ending !== "none"}
           {#if lost()}<p class={{ record: true, soon: !peak }}>{soft(t("letter.peak"))}</p>{/if}
@@ -1884,7 +1918,7 @@
             <button
               class={["capsule", { main: !kept }]}
               aria-pressed={kept}
-              disabled={!grown}
+              disabled={!grown || (lost() && landed > 0.5 && !peak)}
               onclick={() => void keepIt()}
             >
               {#if kept && origin !== "box"}
@@ -1913,9 +1947,9 @@
               </button>
             {/if}
             {#if empty || nextSnow < 0}
-              <button disabled={seeking} onclick={() => void seek()}>
-                <b>{soft(t(seeking ? "letter.seeking" : "letter.seek"))}</b>{@render go()}
-                <span>{t("letter.seekNote")}</span>
+              <button disabled={seeking} onclick={() => (sought ? openChooser("time") : void seek())}>
+                <b>{soft(t(seeking ? "letter.seeking" : sought ? "letter.choose" : "letter.seek"))}</b>{@render go()}
+                {#if !sought}<span>{t("letter.seekNote")}</span>{/if}
               </button>
             {/if}
           {/if}
@@ -1965,6 +1999,7 @@
 
 <Chooser
   open={choosing}
+  {aim}
   place={parcel ? null : place}
   {date}
   shown={sky ? iso((sky.time + sky.offset * 60) * 1000) : ""}
@@ -1982,5 +2017,5 @@
     choosing = false;
     void openDay(d);
   }}
-  onclose={() => (choosing = false)}
+  onclose={closeChooser}
 />
