@@ -191,7 +191,7 @@
 
     {#if aim === "time"}
       {#if start !== null && place}
-        <Week {fates} {start} {offset} lat={place.lat} lon={place.lon} {now} {index} onpick={onhour} />
+        <Week {fates} {start} {offset} {now} {index} onpick={onhour} />
       {/if}
       {#if date}<button class="reset" onclick={() => ondate("")}>{t("places.dateReset")}</button>{/if}
       {#if dateNote}<p class="note" role="alert">{dateNote}</p>{/if}

@@ -147,6 +147,10 @@
     }
     return t(ahead ? "opening.forecast" : "opening.past", values);
   });
+  /** いまの空にも雪があり、しばらくあとの、違う結晶になる時刻を勧めているか */
+  const following = $derived(
+    (fate?.ending === "snow" || fate?.ending === "sleet") && nextSnow >= 0 && nextSnow - index < 24,
+  );
   const nextTime = $derived.by(() => {
     if (!week || !place || nextSnow < 0) {
       return "";
@@ -164,9 +168,6 @@
     }
     if (phase !== "ready") {
       return "";
-    }
-    if (skipped && !(intro && landed < 0.3) && index > nowIndex && fates[nowIndex]?.ending === "none") {
-      return t("status.skipped");
     }
     if (stale) {
       return t("status.stale");
@@ -1340,7 +1341,7 @@
   /** 行き先のボタンの字。幅の広いボタンには、場所の名前まで 1 行で書く */
   const seekWords = $derived.by(() => {
     if (!goal) {
-      return soft(t(sought ? "letter.choose" : "letter.seeking"));
+      return t("letter.choose");
     }
     return empty && nextSnow < 0 ? t("letter.seek", { place: goal.name }) : t("letter.elsewhere");
   });
@@ -1349,7 +1350,8 @@
       guessed = false;
       void openSky(goal, "");
     } else {
-      openChooser("time");
+      // どこにも見つからなければ、アプリに入っている、雪の届いた空へ
+      openCode(pack(samples[2]), "app");
     }
   }
   function another() {
@@ -1889,7 +1891,7 @@
 <main
   class={{
     sky: true,
-    leaving: landed > 0.25,
+    leaving: landed > 0.14,
     arrived: calmed,
     landed: landed > 0.55,
     choosing: choosing && sheet > 0,
@@ -2118,18 +2120,20 @@
           {:else}
             {#if nextSnow >= 0}
               <button class={{ capsule: empty, main: empty }} onclick={() => jump(nextSnow)}>
-                <b>{t("letter.nextSnow")}</b>{@render go()}
+                <b>
+                  {following ? t("letter.laterSnow", { hours: nextSnow - index }) : t("letter.nextSnow")}
+                </b>{@render go()}
                 <span>{nextTime}</span>
               </button>
             {/if}
-            {#if empty || nextSnow < 0}
-              <button
-                class={{ capsule: empty && nextSnow < 0, main: empty && nextSnow < 0 }}
-                disabled={!goal && !sought}
-                onclick={visit}
-              >
+            {#if (empty || nextSnow < 0) && !goal && !sought}
+              <p class="seeking" role="status">{soft(t("letter.seeking"))}</p>
+            {:else if empty || nextSnow < 0}
+              <button class={{ capsule: empty && nextSnow < 0, main: empty && nextSnow < 0 }} onclick={visit}>
                 <b>{seekWords}</b>{@render go()}
-                {#if goal && !(empty && nextSnow < 0)}<span>{t("letter.seekNote", { place: goal.name })}</span>{/if}
+                {#if !(empty && nextSnow < 0)}
+                  <span>{t("letter.seekNote", { place: goal?.name ?? samples[2]?.sky.name ?? "" })}</span>
+                {/if}
               </button>
             {/if}
           {/if}

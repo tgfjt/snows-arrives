@@ -24,6 +24,7 @@ export const SLOTS = {
   "falling.remaining": ["distance", "duration"],
   "calendar.tick": ["hour"],
   "letter.seek": ["place"],
+  "letter.laterSnow": ["hours"],
   "letter.shape.wide": ["temp"],
   "falling.tab": ["height", "heading"],
   "falling.spoken": ["height", "temp", "layer"],

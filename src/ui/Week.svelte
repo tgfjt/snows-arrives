@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { Fate } from "../core/fate.ts";
-  import { css, hourColour } from "../core/strip.ts";
   import { ending } from "../core/letter.ts";
   import { dateWord, hourWord, local, plainYear, yearWord } from "./time.ts";
   import { soft, t } from "../text/index.ts";
@@ -9,13 +8,11 @@
     fates: Array<Fate | null>;
     start: number;
     offset: number;
-    lat: number;
-    lon: number;
     now: number;
     index: number;
     onpick: (i: number) => void;
   }
-  let { fates, start, offset, lat, lon, now, index, onpick }: Props = $props();
+  let { fates, start, offset, now, index, onpick }: Props = $props();
 
   const at = (i: number) => local((start + i) * 3600, offset);
   interface Day {
@@ -41,11 +38,6 @@
   const day = $derived(days.findLast((d) => d.from <= index) ?? days[0] ?? { from: 0, count: 0, date: 0, week: "" });
   /** 選んだ日の、いちばん左の時刻。データが途中から始まる日も、0 時の位置を左の端にする */
   const zero = $derived(day.from - at(day.from).hour);
-  const hours = Array.from({ length: 24 }, (_, i) => i);
-  /** 夜と昼が、そのまま帯の色になる */
-  const sky = $derived(
-    `linear-gradient(90deg,${hours.map((i) => css(hourColour((start + zero + i) * 3600, lat, lon))).join(",")})`,
-  );
   /** 地上まで届く雪の大きさを、1 時間ずつの柱にする */
   const heap = (from: number, to: number, base: number, keep: (f: Fate) => boolean) =>
     Array.from({ length: to - from }, (_, k) => {
@@ -56,9 +48,11 @@
   const isLost = (f: Fate) => f.ending === "gone" || f.ending === "rain";
   const isSleet = (f: Fate) => f.ending === "sleet";
   const tall = (f: Fate) => 0.14 + Math.min(1, f.size / 3.6) * 0.72;
-  const sleet = $derived(fates.some((f) => f !== null && isSleet(f)));
-  const snow = $derived(fates.some((f) => f !== null && isSnow(f)));
-  const lost = $derived(fates.some((f) => f !== null && isLost(f)));
+  /** 選んだ日の空だけを見て、図の色を説明する */
+  const today = $derived(fates.slice(day.from, day.from + day.count));
+  const sleet = $derived(today.some((f) => f !== null && isSleet(f)));
+  const snow = $derived(today.some((f) => f !== null && isSnow(f)));
+  const lost = $derived(today.some((f) => f !== null && isLost(f)));
   /** データの無い時間帯。帯の左と右の端に、選べない所として示す */
   const missing = $derived(
     [
@@ -136,7 +130,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6" /></svg>
     </button>
   </div>
-  <div class="strip" style:background={sky}>
+  <div class="strip">
     <svg viewBox="0 0 24 56" preserveAspectRatio="none" aria-hidden="true">
       <path d={heap(zero, zero + 24, 56, isSnow)} />
       <path d={heap(zero, zero + 24, 56, isSleet)} class="wet" />
@@ -174,7 +168,6 @@
         {#if lost}
           <span><i class="lost"></i>{t("calendar.lostKey")}</span>
         {/if}
-        <span><i class="noon"></i>{t("calendar.dayKey")}</span>
       </span>
       {soft(t("calendar.key"))}
     {:else}
@@ -230,6 +223,7 @@
     position: relative;
     height: 56px;
     border-radius: 6px;
+    background: color-mix(in srgb, var(--panel-ink) 9%, transparent);
   }
   .strip svg {
     position: absolute;
@@ -306,11 +300,6 @@
   path.lost {
     fill: #a9b6c6;
   }
-  .key .noon {
-    width: 14px;
-    border-radius: 2px;
-    background: rgb(85 115 149);
-  }
   .days {
     display: grid;
     grid-auto-flow: column;
@@ -321,6 +310,8 @@
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
+    /* 右の端は、まだ続きがあることが分かるように薄くする */
+    mask: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 44px), transparent);
   }
   .days button {
     display: grid;

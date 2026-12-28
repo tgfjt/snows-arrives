@@ -320,6 +320,8 @@ nav a {
 }
 /* 着いた結晶だけに目を向ける */
 .status {
+  /* となりの日時のボタンと、字の並びを揃える */
+  padding-top: 4px;
   transition: opacity 0.25s;
 }
 .choosing .status,
@@ -479,6 +481,12 @@ main:not(.arrived) .card {
   background: color-mix(in srgb, currentColor 9%, transparent);
   text-align: left;
   line-height: 1.45;
+}
+.seeking {
+  margin: 0;
+  min-height: 48px;
+  display: grid;
+  align-items: center;
 }
 .onward b {
   font-size: 16px;

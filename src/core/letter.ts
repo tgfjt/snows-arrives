@@ -110,8 +110,7 @@ export function layerLine(fate: Fate, h: number, full?: number, last = full): st
   if (!s) {
     return t("falling.layer.beforeBirth");
   }
-  // 目に見えないほど小さくなったら、もう消えたと言う
-  if (fate.goneAt !== null && (h <= fate.goneAt || (h < fate.birth - 500 && s.r < fate.size * 0.04))) {
+  if (fate.goneAt !== null && h <= fate.goneAt + 12) {
     return t("falling.layer.gone");
   }
   if (s.melt >= 1) {

@@ -151,8 +151,3 @@ export function gradient(strip: Strip): string {
   const stops = Array.from({ length: 12 }, (_, i) => css(strip.colours[Math.round((i / 11) * (STRIP - 1))]));
   return `linear-gradient(${stops.join(",")})`;
 }
-
-/** 一週間の帯に敷く、昼と夜の色。雪の白が主役なので、色の差は抑える */
-export function hourColour(time: number, lat: number, lon: number): Rgb {
-  return mix([0.05, 0.08, 0.15], [0.09, 0.17, 0.3], smooth(-7, 3, sunAltitude(time, lat, lon)));
-}
