@@ -513,7 +513,7 @@
       stage.draw(shot);
     } else if (flat && grid) {
       flat.style.cssText = `left:${v.cx - v.radius}px;top:${v.cy - v.radius}px;width:${v.radius * 2}px;height:${v.radius * 2}px;opacity:${shot.alive}`;
-      drawFlat(flat, grid, v.cells, shot.now, darkInk ? [40, 74, 112] : undefined);
+      drawFlat(flat, grid, v.cells, shot.now);
     }
   }
 

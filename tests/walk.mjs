@@ -957,7 +957,7 @@ const walks = {
           words.filter((c) =>
             f.unicodeRange.split(",").some((r) => {
               const [a, b = a] = r.trim().slice(2).split("-");
-              return c.codePointAt(0) >= parseInt(a, 16) && c.codePointAt(0) <= parseInt(b, 16);
+              return c.codePointAt(0) >= Number.parseInt(a, 16) && c.codePointAt(0) <= Number.parseInt(b, 16);
             }),
           ),
         );

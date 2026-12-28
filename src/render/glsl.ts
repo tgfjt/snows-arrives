@@ -175,7 +175,7 @@ void main(){
   }
   if(uAlive>.001&&far<uHalf*1.05&&sink<.99&&(uWorn<.02||F1(turn(d),max(log2(26.*uSize/(2.*uHalf)),0.)).r>.01)){
     float cell=max(log2(uCell*uSize/(2.*uHalf)),0.);
-    float base=max(log2(uSize/(2.*uHalf*uDpr)),0.)+uWorn*3.4;
+    float base=max(log2(uSize/(2.*uHalf*uDpr)),0.)+uWorn*4.6;
     vec4 f=F(d,base);float aa=max(fwidth(f.r)*.7,.01);float cover=smoothstep(.46-aa,.46+aa,f.r)*(1.-sink);
     if(cover>.001){
       vec2 L=normalize(uLight);
@@ -218,9 +218,9 @@ void main(){
       c*=1.+uLook.y*face1*mix(.5,.6,uDark);
       c+=uLamp*uLook.y*max(face1,0.)*mix(.16,.15,uDark);
       /* 角が取れてきた氷は、縁へ向かって丸く落ちこむ。光の側に照り、反対側に陰が出る */
-      float fallen=1.-smoothstep(0.,uHalf*.20,in1);float face2=dot(dn,L)*fallen;
-      c*=1.+smoothed*(.55*face2-.12*fallen);
-      c+=uLamp*smoothed*(.34*pow(max(face2,0.),2.)+.5*smoothstep(.55,.8,face2)*smoothstep(1.,.8,face2));
+      float fallen=1.-smoothstep(0.,uHalf*.26,in1);float face2=dot(dn,L)*fallen;
+      c*=1.+smoothed*(.30*face2-.08*fallen);
+      c+=uLamp*smoothed*(.16*pow(max(face2,0.),2.)+.14*smoothstep(.6,.85,face2));
       /* 段差。板の縁は、光の側で明るく、反対側で暗い */
       vec2 o1=vec2(n.x,n.y);
       float lum=uPlate>.5?.12:dot(col,vec3(.21,.72,.07));float bright=smoothstep(.22,.55,lum);
