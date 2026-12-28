@@ -51,7 +51,15 @@
 </script>
 
 <div class="week">
-  <p><span>{said.moment}</span><b>{said.ending}</b></p>
+  <div class="hour">
+    <button aria-label={t("calendar.earlier")} disabled={index <= 0} onclick={() => onpick(index - 1)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg>
+    </button>
+    <p><b>{said.moment}</b><span>{said.ending}</span></p>
+    <button aria-label={t("calendar.later")} disabled={index >= fates.length - 1} onclick={() => onpick(index + 1)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6" /></svg>
+    </button>
+  </div>
   <div class="strip" style:background={sky}>
     <svg viewBox="0 0 {fates.length} 56" preserveAspectRatio="none" aria-hidden="true">
       <path d={snow} />
@@ -76,7 +84,7 @@
     {#each days as d (d.i)}
       {#if fates.length - d.i > 15}
         <span style:left="{(d.i / fates.length) * 100}%">
-          {d.l.day === 1 ? t("calendar.month", { month: d.l.month }) : t("calendar.day", { day: d.l.day })}
+          {t("calendar.day", { day: d.l.day })}
           <small>{d.l.week}</small>
         </span>
       {/if}
@@ -85,9 +93,11 @@
   <p class="key">
     {#if snow || sleet}
       {t("calendar.key")}
-      <span><i></i>{t("calendar.snowKey")}</span>
       {#if sleet}
-        <span><i class="wet"></i>{t("calendar.sleetKey")}</span>
+        <span class="kinds">
+          <span><i></i>{t("calendar.snowKey")}</span>
+          <span><i class="wet"></i>{t("calendar.sleetKey")}</span>
+        </span>
       {/if}
     {:else}
       {t("calendar.noSnow")}
@@ -96,27 +106,49 @@
 </div>
 
 <style>
-  .week p {
-    margin: 0 0 10px;
+  .hour {
     display: flex;
-    gap: 14px;
-    align-items: baseline;
+    align-items: center;
+    justify-content: space-between;
+    margin: -8px -10px 10px;
+  }
+  .hour p {
+    margin: 0;
+    display: grid;
+    text-align: center;
     font-size: 15px;
+    line-height: 1.5;
     font-variant-numeric: tabular-nums;
   }
-  .week p:first-child {
-    flex-wrap: wrap;
-    gap: 0 14px;
-  }
-  .week b {
+  .hour b {
+    font-size: 17px;
     font-weight: 500;
+  }
+  .hour button {
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+  }
+  .hour button:hover {
+    background: color-mix(in srgb, var(--panel-ink) 7%, transparent);
+  }
+  .hour svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
   .strip {
     position: relative;
     height: 56px;
     border-radius: 6px;
   }
-  svg {
+  .strip svg {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -136,6 +168,19 @@
     background: var(--panel-ink);
     box-shadow: 0 0 0 2px var(--panel);
   }
+  /* 指でつまんで動かせる */
+  .here::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -12px;
+    width: 22px;
+    height: 22px;
+    translate: -50% 0;
+    border-radius: 50%;
+    background: var(--panel-ink);
+    box-shadow: 0 0 0 2px var(--panel);
+  }
   /* いま。帯の上の小さな三角 */
   .now {
     top: -9px;
@@ -145,12 +190,16 @@
     clip-path: polygon(0 0, 100% 0, 50% 100%);
     background: var(--panel-ink);
   }
-  .week .key {
-    margin: 12px 0 0;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 14px;
-    font-size: 13px;
+  .key {
+    margin: 14px 0 0;
+    font-size: 14px;
+    line-height: 1.7;
+    word-break: auto-phrase;
+  }
+  .key .kinds {
+    display: flex;
+    gap: 18px;
+    margin-top: 4px;
   }
   .key span {
     display: inline-flex;
@@ -168,25 +217,25 @@
   }
   .days {
     position: relative;
-    height: 32px;
-    font-size: 13px;
+    height: 36px;
+    font-size: 14px;
     font-variant-numeric: tabular-nums;
   }
   .days span {
     position: absolute;
-    top: 13px;
+    top: 19px;
     line-height: 16px;
     white-space: nowrap;
   }
   small {
     font-size: 13px;
-    opacity: 0.72;
+    opacity: 0.8;
   }
   input {
     position: absolute;
     inset: -8px 0;
     width: 100%;
-    height: 72px;
+    height: 80px;
     margin: 0;
     opacity: 0;
     cursor: ew-resize;

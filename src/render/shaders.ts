@@ -3,7 +3,7 @@ void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position
 
 /**
  * 六角格子の「凍った時刻」から、ある時刻の結晶の場をなめらかに起こす。
- * R 氷の濃さ / G 縁からの深さ ÷ 64 / B 凍った時刻 × 氷の濃さ / A いちばん大きかったときの形
+ * R 氷の濃さ / G 縁からの深さ ÷ 128 / B 凍った時刻 × 氷の濃さ / A いちばん大きかったときの形
  */
 export const FIELD = `#version 300 es
 precision highp float;precision highp sampler2D;
@@ -22,7 +22,7 @@ void main(){
     float w=exp(-dot(e,e)*k2);ivec2 k=ivec2(c)+250;
     vec4 v=(k.x<0||k.y<0||k.x>500||k.y>500)?vec4(9.,9.,9.,0.):texelFetch(uLife,k,0);
     float a=((v.x<=uNow&&v.y>uNow)||(v.z<=uNow&&uNow<2.))?1.:0.;
-    sum+=w;on+=w*a;ridge+=w*a*min(v.w/64.,1.);t+=w*a*v.x;ghost+=w*(v.x<=1.?1.:0.);
+    sum+=w;on+=w*a;ridge+=w*a*min(v.w/128.,1.);t+=w*a*v.x;ghost+=w*(v.x<=1.?1.:0.);
   }
   o=vec4(on,ridge,t,ghost)/sum;
 }`;
@@ -54,7 +54,7 @@ precision highp float;precision highp sampler2D;
 uniform sampler2D uField,uStrip,uAir,uFog;
 uniform vec2 uView,uCentre,uLight;
 uniform vec3 uGlow,uLit,uShade;
-uniform float uDpr,uHalf,uCell,uSize,uSpin,uAt,uSee,uFlow,uStreak,uDay,uRead,uReading,uSteps,uMelt,uAlive,uPlate,uSway,uCells,uGround,uHill,uPuff;
+uniform float uDpr,uHalf,uCell,uSize,uSpin,uAt,uSee,uFlow,uStreak,uDay,uRead,uReading,uSteps,uMelt,uAlive,uPlate,uSway,uCells,uGround,uHill,uPuff;uniform vec3 uSun;
 uniform vec4 uText[3];
 out vec4 o;
 ${NOISE}
@@ -65,10 +65,10 @@ vec4 strip(float u){return texture(uStrip,vec2(clamp(u,.002,.998),.5));}
 float at(vec2 px){return uAt+(px.y/uView.y-.5)*uSee-uHill*.24*(1.-px.y/uView.y);}
 /* 字のある所からの近さ。1 = 字のうしろ */
 float words(vec2 px){float w=0.;
-  for(int i=0;i<3;i++){vec4 r=uText[i];vec2 e=max(max(r.xy-px,px-r.zw),0.);w=max(w,smoothstep(70.,0.,length(e)));}return w;}
+  for(int i=0;i<3;i++){vec4 r=uText[i];vec2 e=max(max(r.xy-px,px-r.zw),0.);w=max(w,smoothstep(110.,0.,length(e)));}return w;}
 vec3 air(vec2 px){
   vec4 s=strip(at(px));vec4 f=texture(uFog,vec2(px.x,uView.y-px.y)/uView);
-  float d=smoothstep(.62-.42*s.a,.86-.3*s.a,f.r)*smoothstep(.02,.35,s.a);
+  float d=smoothstep(.6-.42*s.a,.76-.3*s.a,f.r)*smoothstep(.02,.3,s.a);
   float lit=clamp(f.g,0.,1.);
   vec3 shade=s.rgb*mix(.62,.7,uDay),bright=s.rgb*1.55+uGlow*vec3(.7,.95,1.2)*mix(.008,.03,uDay);
   vec3 c=mix(s.rgb*(1.-.16*s.a),mix(shade,bright,smoothstep(.2,.85,lit)),d*.92);
@@ -85,7 +85,7 @@ vec3 land(vec2 px,vec3 col){
     float h=(ns(vec2(x*1.2,k))*.6+ns(vec2(x*2.7,k+4.))*.28+ns(vec2(x*7.,k+8.))*.12)*(.17-.045*k);
     float top=uView.y*(1.16-(.34-.075*k)*uHill-h*uHill);
     float a=smoothstep(-1.5-2.*k,1.5+2.*k,px.y-top);
-    vec3 c=low*(.85-.2*k)+uShade*vec3(.5,.9,1.3)*(.03+.05*k)*mix(1.,.8,uDay);
+    vec3 c=mix(low,vec3(dot(low,Y)),.4)*(.78-.24*k)+uShade*vec3(.5,.9,1.3)*(.006+.012*k);
     c*=1.-.3*smoothstep(0.,uView.y*.2,px.y-top);
     col=mix(col,c,a);
   }
@@ -114,53 +114,66 @@ vec4 F(vec2 d,float lod){
   vec2 b=abs(p)/uCell;float r=(uCells-max(b.y,b.y*.5+b.x*.8660254)/.8660254)*.8660254;
   float w=.4*exp2(max(lod-max(log2(uCell*uSize/(2.*uHalf)),0.)+1.,0.)*.6);
   float on=smoothstep(-w,w,r);float rr=r/max(uCells,1.);
-  float hill=on*min(r,uCells*.24)/64.;
+  float hill=on*min(r,uCells*.24)/128.;
   return mix(f,vec4(on,hill,on*f.b/max(f.r,.05),on),young);}
 /* 場の傾き。x は氷の縁、y は縁からの深さ（1 セルで 1） */
 vec4 slope(vec2 d,float e,float lod){
   vec4 h=F(d+vec2(e,0),lod)-F(d-vec2(e,0),lod),v=F(d+vec2(0,e),lod)-F(d-vec2(0,e),lod);
-  return vec4(h.r,v.r,h.g*64.,v.g*64.)/(2.*e)*uCell;}
-/* 融けたあとの水滴。空を上下さかさまに映す小さなレンズ */
-vec4 drop(vec2 d){
-  float R=uHalf*.2;vec2 q=d/R;float l=length(q);float a=smoothstep(1.+1.2/R,1.-1.2/R,l);
-  float z=sqrt(max(0.,1.-l*l));
-  vec3 c=strip(uAt-q.y*.5*(1.6-z)).rgb*mix(1.5,1.15,l);
-  c*=1.-.55*smoothstep(.72,.98,l);
-  c+=uGlow*(.5*smoothstep(.16,.09,length(q-uLight*.55))+.16*smoothstep(.55,.95,l)*smoothstep(.1,.9,-dot(q,uLight)));
+  return vec4(h.r,v.r,h.g*128.,v.g*128.)/(2.*e)*uCell;}
+/* 融けていく形。枝は先から縮み、切れこみは水で埋まり、最後にひとつの丸い滴になる。0.5 が水の縁 */
+float wet(vec2 d,float lod){
+  float b=F(d,lod).r*2.;for(int i=0;i<6;i++){float t=float(i)*1.0472;b+=F(d+vec2(cos(t),sin(t))*uHalf*.022*(1.+2.*uMelt),lod).r;}
+  float R=uHalf*mix(1.25,.19,smoothstep(0.,1.,uMelt));
+  return b/8.*mix(1.,.0,smoothstep(.75,1.,uMelt))+.5*smoothstep(.75,1.,uMelt)+(R-length(d))/uHalf*mix(.12,7.,uMelt*uMelt);}
+vec4 water(vec2 d,float lod){
+  float e=max(uHalf*.012,1.);float v=wet(d,lod);if(v<.3)return vec4(0.);
+  vec2 g=vec2(wet(d+vec2(e,0),lod)-wet(d-vec2(e,0),lod),wet(d+vec2(0,e),lod)-wet(d-vec2(0,e),lod))/(2.*e);
+  float gl=max(length(g),1e-5);float a=smoothstep(-.8,.8,(v-.5)/gl);
+  float thick=mix(.5,.19*7.,smoothstep(.5,1.,uMelt));float q=clamp((v-.5)/thick,0.,1.);
+  vec2 n=-g/gl*(1.-q);float l=1.-q;float z=sqrt(max(0.,1.-l*l));
+  vec3 c=strip(uAt-n.y*.5*(1.6-z)).rgb*mix(1.45,1.05,l);
+  c*=1.-.5*smoothstep(.7,1.,l);
+  c+=uGlow*mix(.55,.8,uDay)*smoothstep(.2,.06,length((n-uLight*.6)*vec2(1.,1.5)));
+  c+=uGlow*.22*smoothstep(.45,.95,l)*smoothstep(.0,1.,-dot(n,uLight));
   return vec4(c,a);
 }
 /* まわりの雪。大きさの違う層が、同じ 1 つの速さで動く。手前の層は大きくぼける */
-float flakes(vec2 px,float fl,float amount){
+float flakes(vec2 px,float fl){
   float g=70.+62.*fl;float k=.55+.55*fl;
   vec2 q=px+vec2(fl*131.+sin(uSway*.31+fl*2.)*(4.+5.*fl)+px.y*.02*fl,uFlow*k+fl*77.);
   vec2 id=floor(q/g),f=fract(q/g)-.5;float r=h1(id+fl*9.);
   vec2 e=(f-(vec2(h1(id+3.),h1(id+5.))-.5)*.72)*g;
-  float len=1.+uStreak*k;e.y/=len;
+  vec2 centre=px-e;float len=1.+uStreak*k;e.y/=len;
   float rr=(.7+.9*h1(id+8.))*(1.+.8*fl*fl);float soft=.6+1.1*fl*fl;
-  return smoothstep(rr+soft,rr-soft,length(e))*step(1.-.62*amount,r)*(.95-.3*fl)/sqrt(len);
+  float on=smoothstep(rr+soft,rr-soft,length(e));if(on<=0.)return 0.;
+  /* 雲の境目で粒が切れないように、量は粒の中心の高さで決める */
+  float amount=textureLod(uAir,vec2(clamp(at(centre),0.,1.),.5),0.).r;
+  return on*step(.01,amount)*step(1.-.62*amount,r)*(.95-.3*fl)/sqrt(len);
 }
 void main(){
   vec2 px=vec2(gl_FragCoord.x,uView.y*uDpr-gl_FragCoord.y)/uDpr;
   vec3 col=vec3(0.);float calm=1.;vec4 a=vec4(0.);
   if(uPlate<.5){
-    float w=words(px);calm=1.-.8*w;
+    float w=words(px);calm=1.-w;
     col=air(px);
     /* 雲のない夜の星。落ちるにつれて、地平の明るさに消える */
     if(uDay<.5){
       vec2 g=px/38.;vec2 id=floor(g);float r=h1(id+31.);
       vec2 e=(fract(g)-.5-(vec2(h1(id+11.),h1(id+17.))-.5)*.8)*38.;float b=h1(id+23.);
       float clear=(1.-smoothstep(.02,.3,strip(at(px)).a))*smoothstep(1.1,.4,at(px))*smoothstep(.5,.0,uDay);
-      col+=uGlow*step(.62,r)*smoothstep(1.05+b*.6,.1,length(e))*(.06+.9*b*b*b*b)*clear;
+      col+=uGlow*step(.62,r)*smoothstep(1.05+b*.6,.1,length(e))*(.1+1.2*b*b*b*b)*clear;
     }
     /* 朝夕は、地平のすぐ上だけが明るく焼ける */
     float low=min(uGround,uView.y*.9);
     col+=uGlow*vec3(1.,.8,.62)*.42*uHill*4.*uDay*(1.-uDay)*exp(-abs(low-px.y)/(uView.y*.085));
+    /* 晴れた空では、低い日のまわりが広く明るむ */
+    if(uSun.z>.001){float q=length((px-uSun.xy)/uView.y);col+=uGlow*uSun.z*(.12*exp(-q*3.6)+.4*exp(-q*13.)+1.2*smoothstep(.0165,.0145,q));}
     col=land(px,col);
     /* 白い字が読める暗さを、字のうしろでは必ず保つ */
     float y=dot(col,Y);col*=mix(1.,min(1.,.135/max(y,1e-4)),w);
     a=texture(uAir,vec2(clamp(at(px),0.,1.),.5));
     vec3 white=uGlow*mix(.34,.62,uDay);
-    if(a.r>.01)for(int L=0;L<2;L++)col+=white*flakes(px,float(L),a.r)*calm*.8;
+    for(int L=0;L<2;L++)col+=white*flakes(px,float(L))*calm*.8;
     if(a.g>.01)for(int L=0;L<2;L++){
       float fl=float(L);float g=26.+20.*fl;float c=floor(px.x/g+fl*.5);float sp=360.+240.*h1(vec2(c,fl));
       float yy=(px.y-uFlow*(1.5+.9*fl))/sp+h1(vec2(c,7.+fl))*9.;float s=fract(yy);
@@ -172,7 +185,8 @@ void main(){
   }
   vec3 sky=uPlate>.5?strip(.5).rgb:col;
   vec2 d=vec2(px.x-uCentre.x,uCentre.y-px.y);float far=length(d);
-  float alpha=0.;float shown=uAlive*(1.-uMelt);
+  float alpha=0.;float shown=uAlive*(1.-smoothstep(.3,.85,uMelt));
+  if(uMelt>.001&&far<uHalf*1.2){float cl=max(log2(uCell*uSize/(2.*uHalf)),0.);vec4 w=water(d,cl+1.);col=mix(col,w.rgb,w.a*uAlive*smoothstep(0.,.12,uMelt));}
   if(shown>.001&&far<uHalf*1.5){
     float base=max(log2(uSize/(2.*uHalf*uDpr)),0.);float cell=max(log2(uCell*uSize/(2.*uHalf)),0.);
     float top=log2(uSize);vec3 lamp=mix(uGlow,vec3(.9,.97,1.05),.45)*mix(vec3(1.),vec3(.92,.98,1.05),uDay);
@@ -181,25 +195,28 @@ void main(){
     if(uPlate<.5)col+=lamp*halo/6.*smoothstep(1.5,.8,far/uHalf)*mix(.035,.06,uDay)*shown;
     if(far<uHalf*1.02){
     vec4 f=F(d,base);float aa=max(fwidth(f.r)*.75,.012);float cover=smoothstep(.5-aa,.5+aa,f.r);
+    if(uMelt>.001)cover*=smoothstep(.45,.7,wet(d,cell+1.));
     if(cover>.001){
       vec4 g2=F(d,cell+.2);float t=g2.b/max(g2.r,.05);
       vec2 L=normalize(uLight);
       /* 縁から稜までを、屋根のような平らな面とみなす。面の向きは六角の辺にそろう */
       vec2 roof=-slope(d,uCell*1.3,max(base,cell+.3)).zw;float steep=min(length(roof),1.);
       vec2 lip=-slope(d,uCell*.8,max(base,cell-.4)).xy;
-      float depth=g2.g*64./max(g2.r,.3);float thick=1.-exp(-depth/9.);
+      float depth=g2.g*128./max(g2.r,.3);float thick=1.-exp(-depth/9.);
       float s=dot(roof,L);float e=dot(lip,L);float em=min(length(lip)*1.6,1.);
       vec3 back=uPlate>.5?strip(.5-roof.y*.3).rgb:mix(sky,strip(at(px)-roof.y*.5).rgb,.55*steep);
       float broad=mix(1.,.5,smoothstep(8.,40.,depth));
-      /* 光を通す面: うしろの空より少し明るく、光に向く面はより明るい */
-      vec3 ice=back*mix(1.02,1.22,thick)+lamp*mix(.036,.045,uDay);
-      ice*=1.-.24*smoothstep(.05,1.,-s)*broad;
-      ice+=lamp*mix(.42,.66,uDay)*broad*pow(smoothstep(-.45,1.05,s),2.4);
+      /* 光を通す面: うしろの空より明るく、光に向く面はさらに明るい。陰の側も、空と雪からの返しの光で沈まない */
+      vec3 ice=back*mix(1.05,1.3,thick)+lamp*mix(.06,.075,uDay);
+      ice+=lamp*mix(.52,.66,uDay)*broad*pow(smoothstep(-.35,1.05,s),2.8);
+      float side=dot(roof,vec2(L.y,-L.x));
+      ice+=lamp*vec3(.8,.94,1.12)*mix(.10,.11,uDay)*broad*smoothstep(.1,1.,-s);
+      ice+=lamp*vec3(.86,.96,1.08)*mix(.06,.06,uDay)*broad*smoothstep(.2,1.,abs(side));
       /* 稜。二つの面が出会う細い線 */
       float ridge=smoothstep(.62,.12,steep)*smoothstep(1.6,4.5,depth)*mix(1.,.0,smoothstep(26.,60.,depth));
-      ice+=lamp*mix(.3,.42,uDay)*ridge;
+      ice+=lamp*mix(.4,.42,uDay)*ridge;
       /* 光の向きにそろった面だけが、鏡のように光る */
-      ice+=lamp*mix(.55,.7,uDay)*pow(max(0.,1.-length(roof-L*.98)*1.5),3.)*broad;
+      ice+=lamp*mix(.6,.6,uDay)*pow(max(0.,1.-length(roof-L*.98)*1.5),3.)*broad;
       /* 氷の厚みで、色がわずかに分かれる */
       vec3 film=.5+.5*cos(6.2832*(vec3(.0,.33,.67)+thick*.8+s*.35+dot(d,L)/uHalf*.6));
       ice*=mix(vec3(1.),.6+.8*film,.13);
@@ -216,9 +233,8 @@ void main(){
       col=mix(col,ice,alpha);
     }}
   }
-  if(uMelt>.001){vec4 w=drop(d);float b=w.a*uMelt*uAlive;col=mix(col,w.rgb,b);}
   if(uPlate<.5){
-    if(a.r>.01)col+=uGlow*mix(.2,.34,uDay)*flakes(px,2.,a.r)*calm*mix(1.,smoothstep(.8,1.15,far/uHalf),shown);
+    col+=uGlow*mix(.2,.34,uDay)*flakes(px,2.)*calm*mix(1.,smoothstep(.8,1.15,far/uHalf),shown);
     if(uGround<uView.y+60.){
       vec4 s=snowbed(px);
       /* 結晶が触れている雪に落ちる、うすい影 */

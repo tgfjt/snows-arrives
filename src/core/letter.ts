@@ -168,16 +168,16 @@ export function story(fate: Fate): Story {
   const end = (fate.ending === "rain" ? fate.rainAt : fate.goneAt) ?? fate.steps.at(-1)?.h ?? 0;
   const values = { height: plain(end), birth: plain(fate.birth), duration: duration((fate.birth - end) / FALL) };
   const body = [t(`letter.body.${fate.ending}`, values)];
-  if (fate.ending === "gone") {
+  if (fate.ending === "gone" || fate.ending === "rain") {
     body.push(t("letter.largest"));
-    return { title: t("letter.title.gone", values), body };
+    return { title: t(`letter.title.${fate.ending}`), body };
   }
   // いちばん大きく形を変えた高さを、ひとつだけ言う
   const [top] = spans(fate).toSorted((a, b) => b.weight - a.weight);
   if (top && top.weight > 0.12 && top.kind !== "still" && top.kind !== "dry") {
     body.push(t(`letter.shape.${top.kind}`, { height: plain(top.mid.h), temp: cold(top.mid.air.t) }));
   }
-  return { title: t(`letter.title.${fate.ending}`, values), body };
+  return { title: t(`letter.title.${fate.ending}`), body };
 }
 
 export const ending = (e: Fate["ending"]): string => t(`ending.${e}`);

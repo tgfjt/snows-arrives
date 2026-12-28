@@ -73,10 +73,10 @@
     </div>
   {:else if tiles}
     <p class="lead">{t("box.lead")}</p>
-    <ul>
+    <ul class={{ few: tiles.length < 3 }}>
       {#each tiles as c (c.s.id)}
         <li style:background={c.sky}>
-          <a href="{import.meta.env.BASE_URL}#s={c.s.code}">
+          <a href="{import.meta.env.BASE_URL}#k={c.s.code}">
             <img src={c.s.plate} alt="" width="560" height="560" />
             <p><b>{c.s.name}</b><span>{c.when}</span></p>
           </a>
@@ -197,6 +197,9 @@
     line-height: 1.8;
     word-break: auto-phrase;
   }
+  .few {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  }
   @media (max-width: 767px) {
     header {
       padding: 8px 20px;
@@ -211,6 +214,12 @@
     }
     li a {
       padding: 10px 12px 14px;
+    }
+    .few {
+      grid-template-columns: 1fr;
+    }
+    .few li a {
+      padding: 20px 20px 24px;
     }
   }
   @media (prefers-reduced-motion: reduce) {

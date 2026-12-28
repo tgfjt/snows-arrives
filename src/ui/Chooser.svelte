@@ -9,6 +9,8 @@
     open: boolean;
     place: Place | null;
     date: string;
+    /** いま見ている空の日 */
+    shown: string;
     min: string;
     max: string;
     fates: Array<Fate | null>;
@@ -27,6 +29,7 @@
     open,
     place,
     date,
+    shown,
     min,
     max,
     fates,
@@ -191,7 +194,14 @@
 
       <div class="when">
         <label for="sky-date">{t("places.date")}</label>
-        <input id="sky-date" type="date" {min} {max} value={date} onchange={(e) => pickDate(e.currentTarget.value)} />
+        <input
+          id="sky-date"
+          type="date"
+          {min}
+          {max}
+          value={date || shown}
+          onchange={(e) => pickDate(e.currentTarget.value)}
+        />
         {#if date}<button class="reset" onclick={() => ondate("")}>{t("places.dateReset")}</button>{/if}
         {#if dateNote}<p class="note" role="alert">{dateNote}</p>{/if}
       </div>
@@ -241,13 +251,18 @@
   .sheet {
     display: grid;
     gap: 28px;
-    padding: 22px 28px 28px;
+    padding: 0 28px 28px;
   }
   header {
+    position: sticky;
+    z-index: 1;
+    top: 0;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: -4px;
+    margin: 0 -28px -8px;
+    padding: 14px 28px 6px;
+    background: var(--panel);
   }
   h2 {
     margin: 0;
@@ -256,9 +271,9 @@
   }
   h3 {
     margin: 0 0 -20px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
-    opacity: 0.8;
+    opacity: 0.9;
   }
   svg {
     width: 24px;
@@ -286,8 +301,8 @@
     gap: 8px;
   }
   label {
-    font-size: 13px;
-    opacity: 0.8;
+    font-size: 14px;
+    opacity: 0.9;
   }
   input:not([type="range"]) {
     font: inherit;
@@ -306,7 +321,7 @@
   }
   input::placeholder {
     color: inherit;
-    opacity: 0.5;
+    opacity: 0.72;
   }
   .here {
     display: inline-flex;
@@ -323,12 +338,12 @@
   .note,
   .source {
     margin: 0;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.7;
   }
   .locate p,
   .source {
-    opacity: 0.78;
+    opacity: 0.88;
   }
   .source a {
     color: inherit;
@@ -364,8 +379,8 @@
     font-size: 17px;
   }
   li span {
-    font-size: 13px;
-    opacity: 0.76;
+    font-size: 14px;
+    opacity: 0.88;
   }
   /* 狭い画面では、下から出る面にして、上に空を残す */
   @media (max-width: 767px), (max-width: 900px) and (orientation: portrait) {
@@ -376,7 +391,11 @@
       border-radius: 20px 20px 0 0;
     }
     .sheet {
-      padding: 14px 20px max(24px, env(safe-area-inset-bottom));
+      padding: 0 20px max(24px, env(safe-area-inset-bottom));
+    }
+    header {
+      margin: 0 -20px -8px;
+      padding: 10px 20px 4px;
     }
     @keyframes come {
       from {

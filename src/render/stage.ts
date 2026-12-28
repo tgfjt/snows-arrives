@@ -31,6 +31,8 @@ export interface Frame {
   melt: number;
   /** 積もった雪の縁がある、画面の縦の位置 px。雪が見えないときは画面より下 */
   ground: number;
+  /** 晴れた日の日の位置 px と明るさ */
+  sun: [number, number, number];
   /** 遠くの山がせり上がった度合い 0..1 */
   hill: number;
   /** 着いたときに舞う粉雪の進みぐあい 0..1 */
@@ -47,10 +49,15 @@ const MARGIN = 1.16;
 
 export interface Stage {
   setCrystal(data: Float32Array): void;
-  setSky(strip: Strip, air: Uint8Array): void;
+  /** 空を替える。ms をかけて、前の空から移り変わる */
+  setSky(strip: Strip, air: Uint8Array, ms: number): void;
+  /** 空が移り変わっている途中か */
+  readonly fading: boolean;
+  /** 前に頼んだ絵を、まだ描いている途中か。描くのが遅い端末で、仕事をためこまないために見る */
+  readonly busy: boolean;
   draw(f: Frame): void;
   /** 背景のない結晶だけの絵 */
-  plate(f: Pick<Frame, "cells" | "now" | "steps">, size: number): HTMLCanvasElement;
+  plate(f: Pick<Frame, "cells" | "now" | "steps">, size: number, spin?: number): HTMLCanvasElement;
   /** 紙に刷るための線の絵 */
   rings(f: Pick<Frame, "cells" | "now" | "steps">, size: number): HTMLCanvasElement;
   destroy(): void;
@@ -123,6 +130,36 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
   let glow: Rgb = [1, 1, 1];
   let day = 1;
   let snow: Strip["snow"] = { lit: [1, 1, 1], shade: [1, 1, 1] };
+  /** 空の色と、光と、雪の色をひと続きに並べたもの。移り変わりは、この数の並びを混ぜるだけ */
+  let from: Float32Array | null = null;
+  let to: Float32Array | null = null;
+  let shown: Float32Array | null = null;
+  let began = 0;
+  let lasts = 0;
+
+  let fence: WebGLSync | null = null;
+
+  const paintSky = (): void => {
+    if (!to || lasts < 0) {
+      return;
+    }
+    const p = lasts > 0 && from ? Math.min(1, (performance.now() - began) / lasts) : 1;
+    const k = p * p * (3 - 2 * p);
+    const [a, b] = [from ?? to, to];
+    const now = b.map((x, i) => a[i] + (x - a[i]) * k);
+    shown = now;
+    if (p >= 1) {
+      lasts = -1;
+    }
+    const n = STRIP * 4;
+    const rgb = (i: number): Rgb => [now[n + i], now[n + i + 1], now[n + i + 2]];
+    glow = rgb(0);
+    snow = { lit: rgb(3), shade: rgb(6) };
+    day = now[n + 9];
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, colours);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, STRIP, 1, 0, gl.RGBA, gl.FLOAT, now.subarray(0, n));
+  };
   let size = 0;
   let fogged = "";
   /** いま target にある場: 何番目の結晶を、どの時刻で、中心から何セルまで描いたか */
@@ -204,6 +241,7 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
     gl.uniform3f(view.at("uGlow"), ...glow);
     gl.uniform3f(view.at("uLit"), ...snow.lit);
     gl.uniform3f(view.at("uShade"), ...snow.shade);
+    gl.uniform3f(view.at("uSun"), ...f.sun);
     gl.uniform4fv(view.at("uText"), f.text.flat());
     const ones: Record<string, number> = {
       uDpr: f.dpr,
@@ -272,14 +310,26 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, GRID, GRID, gl.RGBA, gl.FLOAT, data);
       version++;
     },
-    setSky(strip, bands) {
-      ({ light: glow, day, snow } = strip);
-      const rgba = new Float32Array(strip.colours.flatMap((c, i) => [...c, strip.cloud[i]]));
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, colours);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, STRIP, 1, 0, gl.RGBA, gl.FLOAT, rgba);
+    setSky(strip, bands, ms) {
+      from = shown;
+      to = new Float32Array([
+        ...strip.colours.flatMap((c, i) => [...c, strip.cloud[i]]),
+        ...strip.light,
+        ...strip.snow.lit,
+        ...strip.snow.shade,
+        strip.day,
+      ]);
+      began = performance.now();
+      lasts = ms;
+      paintSky();
       gl.bindTexture(gl.TEXTURE_2D, air);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, STRIP, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, bands);
+    },
+    get busy() {
+      return fence !== null && gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED && !gl.isContextLost();
+    },
+    get fading() {
+      return lasts >= 0;
     },
     draw(f) {
       const w = Math.round(f.width * f.dpr);
@@ -288,9 +338,13 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
         canvas.width = w;
         canvas.height = h;
       }
+      paintSky();
       paint(f, false);
+      gl.deleteSync(fence);
+      fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
     },
-    plate(f, n) {
+    plate(f, n, spin = Math.PI / 6) {
       const whole: Frame = {
         ...f,
         width: n,
@@ -298,12 +352,13 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
         dpr: 1,
         centre: [n / 2, n / 2],
         radius: n / 2 / MARGIN,
-        spin: Math.PI / 6,
+        spin,
         at: 1,
         flow: 0,
         text: [NOWHERE, NOWHERE, NOWHERE],
         ground: 9e4,
         hill: 0,
+        sun: [0, 0, 0],
         puff: 0,
         streak: 0,
         sway: 0,

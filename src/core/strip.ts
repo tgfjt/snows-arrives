@@ -32,7 +32,7 @@ const NIGHT: Tone = {
   blush: 0,
 };
 const DUSK: Tone = { zenith: [0.01, 0.03, 0.135], horizon: [0.31, 0.078, 0.125], cloud: [0.05, 0.042, 0.13], blush: 1 };
-const DAY: Tone = { zenith: [0.006, 0.042, 0.19], horizon: [0.04, 0.15, 0.36], cloud: [0.04, 0.098, 0.19], blush: 0 };
+const DAY: Tone = { zenith: [0.004, 0.03, 0.165], horizon: [0.036, 0.15, 0.4], cloud: [0.076, 0.134, 0.225], blush: 0 };
 
 function toneFor(sun: number): Tone {
   const dawn = smooth(-13, -3.5, sun);
@@ -57,7 +57,12 @@ export interface Strip {
 /** 地面の雪。上に黒か白の字を置くので、どちらの字も読みにくい中間の明るさにはしない */
 function snowFor(sun: number): Strip["snow"] {
   if (sun > 4) {
-    return { lit: [0.78, 0.88, 0.97], shade: [0.3, 0.45, 0.66] };
+    // 低い日の光は、雪を赤く照らす
+    const high = smooth(5, 14, sun);
+    return {
+      lit: mix([0.92, 0.72, 0.66], [0.78, 0.88, 0.97], high),
+      shade: mix([0.42, 0.38, 0.6], [0.3, 0.45, 0.66], high),
+    };
   }
   const dawn = smooth(-12, -4, sun);
   return {
@@ -89,10 +94,10 @@ export function stripOf(sky: Pick<Sky, "levels" | "ground" | "time" | "lat" | "l
     const clear = mix(tone.horizon, tone.zenith, smooth(-600, 7600, h) ** (0.8 - 0.5 * tone.blush));
     const cover = mix(tone.cloud, tone.horizon, 0.5 * tone.blush * smooth(3200, 0, h - sky.ground));
     const veiled = mix(clear, cover, Math.max(wet * 0.86, under * 0.62));
-    colours.push(times(veiled, 1 - 0.42 * (1 - Math.exp(-depth * 0.55))));
+    colours.push(times(veiled, 1 - 0.36 * (1 - Math.exp(-depth * 0.55))));
   }
   // 隣り合う高さの段差をならす
-  for (let pass = 0; pass < 24; pass++) {
+  for (let pass = 0; pass < 48; pass++) {
     for (let i = 1; i < STRIP - 1; i++) {
       colours[i] = mix(colours[i], mix(colours[i - 1], colours[i + 1], 0.5), 0.66);
     }
@@ -149,5 +154,5 @@ export function gradient(strip: Strip): string {
 
 /** 一週間の帯に敷く、昼と夜の色。雪の白が主役なので、色の差は抑える */
 export function hourColour(time: number, lat: number, lon: number): Rgb {
-  return mix([0.084, 0.123, 0.202], [0.48, 0.6, 0.745], smooth(-7, 3, sunAltitude(time, lat, lon)));
+  return mix([0.05, 0.08, 0.15], [0.2, 0.31, 0.47], smooth(-7, 3, sunAltitude(time, lat, lon)));
 }

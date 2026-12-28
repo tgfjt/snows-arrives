@@ -33,6 +33,12 @@ const SECTOR: Rule = { rho: 0.43, beta: 1.6, alpha: 0.1, kappa: 0.005, mu: 0.05,
 const FERN: Rule = { rho: 0.56, beta: 1.3, alpha: 0.08, kappa: 0.003, mu: 0.07, eps: 0.0005 };
 const THETA = 0.025;
 const GAMMA = 5e-5;
+/** 乾いた空気で縁が減る速さ。枝は先から短く丸くなるが、形の見分けがつかなくなるほどには削らない */
+const WEAR = 0.018;
+/** 地上までに縁が減る量の上限。長く乾いた空を落ちても、どんな枝が伸びたかは最後まで見てとれるようにする */
+const WORN = 0.32;
+/** これより小さい、氷に囲まれた空きは埋める。丸い穴が並ぶと、氷の模様には見えない */
+const PORE = 150;
 
 const mix = (a: Rule, b: Rule, u: number): Rule => ({
   rho: a.rho + (b.rho - a.rho) * u,
@@ -183,6 +189,12 @@ export function grow(fate: Fate, seed: number, onProgress?: (c: Crystal) => void
     });
   }
 
+  const thinning = steps.reduce(
+    (sum, s, i) => sum + (i > 0 && s.melt === 0 ? Math.max(0, steps[i - 1].r - s.r) * scale : 0),
+    0,
+  );
+  const pace = Math.min(WEAR, WORN / Math.max(thinning, 1));
+
   let budget = 15_000;
   for (let n = 0; n < Math.min(steps.length - 1, fadeFrom); n++) {
     const s = steps[n];
@@ -200,7 +212,7 @@ export function grow(fate: Fate, seed: number, onProgress?: (c: Crystal) => void
             continue;
           }
           // 出っぱった所ほど早く減る。枝は先から短く丸くなり、くぼみは削れない
-          wear[i] += ((6 - touch[i]) / 3.4) ** 3 * amount * 0.5;
+          wear[i] += ((6 - touch[i]) / 3.4) ** 2 * amount * pace;
           if (wear[i] >= 1) {
             worn.push(i);
           }
@@ -212,15 +224,21 @@ export function grow(fate: Fate, seed: number, onProgress?: (c: Crystal) => void
           life[i * 4 + k] = when(s, 0.5, dh);
         }
         around(worn);
-        const lost = strays(w, solid);
+        const lost = strays(w, solid, touch);
         for (const i of lost) {
           solid[i] = 0;
           vapor[i] = 0;
           life[i * 4 + (life[i * 4 + 2] === NEVER ? 1 : 3)] = when(s, 0.5, dh);
         }
         around(lost);
-        tip = target;
-        corner = Math.min(corner, target);
+        tip = 2;
+        corner = 2;
+        for (let i = 0; i < count; i++) {
+          if (solid[i]) {
+            tip = Math.max(tip, norm[i]);
+            corner = r[i] === 0 ? Math.max(corner, q[i]) : corner;
+          }
+        }
       }
       continue;
     }
@@ -306,6 +324,11 @@ export function grow(fate: Fate, seed: number, onProgress?: (c: Crystal) => void
         around(frozen);
       }
     }
+    const shut = pores(w, solid, tip);
+    for (const i of shut) {
+      freeze(i, when(s, 1, dh));
+    }
+    around(shut);
     onProgress?.(crystal);
   }
 
@@ -349,8 +372,15 @@ export function depths(w: Wedge, life: Float32Array): Float32Array {
   return out;
 }
 
-/** 痩せて中心から切り離された氷を拾う。 */
-function strays(w: Wedge, solid: Uint8Array): Array<number> {
+/** 痩せて中心から切り離された氷と、一列だけに細って目に見えない枝を拾う。 */
+function strays(w: Wedge, ice: Uint8Array, touch: Uint8Array): Array<number> {
+  const solid = ice.map((on, i) => {
+    let firm = touch[i] >= 4;
+    for (let k = i * 6; !firm && k < i * 6 + 6; k++) {
+      firm = w.near[k] >= 0 && ice[w.near[k]] === 1 && touch[w.near[k]] >= 4;
+    }
+    return on && firm ? 1 : 0;
+  });
   const held = new Uint8Array(w.count);
   const stack = [0];
   held[0] = 1;
@@ -366,8 +396,38 @@ function strays(w: Wedge, solid: Uint8Array): Array<number> {
   }
   const out: Array<number> = [];
   for (let i = 0; i < w.count; i++) {
-    if (solid[i] && !held[i]) {
+    if (ice[i] && !held[i]) {
       out.push(i);
+    }
+  }
+  return out;
+}
+
+/** 氷に囲まれて外の空気から切り離された、小さな空きを拾う。 */
+function pores(w: Wedge, solid: Uint8Array, tip: number): Array<number> {
+  const end = w.ends[Math.min(w.radius, tip + 1)];
+  const seen = new Uint8Array(end);
+  const out: Array<number> = [];
+  for (let from = 0; from < end; from++) {
+    if (solid[from] || seen[from]) {
+      continue;
+    }
+    const room = [from];
+    seen[from] = 1;
+    let open = false;
+    for (let n = 0; n < room.length; n++) {
+      for (let k = room[n] * 6; k < room[n] * 6 + 6; k++) {
+        const j = w.near[k];
+        if (j < 0 || j >= end) {
+          open = true;
+        } else if (!solid[j] && !seen[j]) {
+          seen[j] = 1;
+          room.push(j);
+        }
+      }
+    }
+    if (!open && room.length < PORE) {
+      out.push(...room);
     }
   }
   return out;
