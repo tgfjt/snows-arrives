@@ -267,6 +267,8 @@
     }
   }
   .sheet {
+    --side: 28px;
+    grid-template-columns: minmax(0, 1fr);
     display: grid;
     align-content: start;
     gap: 28px;
@@ -436,6 +438,7 @@
       border-radius: 0;
     }
     .sheet {
+      --side: 20px;
       padding: 0 20px max(24px, env(safe-area-inset-bottom));
     }
     header {

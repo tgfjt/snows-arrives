@@ -7,7 +7,7 @@
   import { specimens } from "../data/store.ts";
   import type { Specimen } from "../data/store.ts";
   import { lines, soft, t } from "../text/index.ts";
-  import { dateWord, hourWord, local, momentIn } from "./time.ts";
+  import { dateWord, local, momentIn } from "./time.ts";
 
   /** 一枚ずつの背景は、その結晶が落ちてきた空の色を上から下まで写したもの */
   interface Tile {
@@ -16,14 +16,14 @@
     when: string;
     kept: string;
     shape: string;
+    size: string;
   }
   let tiles = $state.raw<Array<Tile> | null>(null);
   let failed = $state(false);
 
-  /** 同じ空の結晶を見分けられるように、保存した日時を分まで書く */
   function keptAt(ms: number): string {
     const l = local(ms / 1000, -new Date(ms).getTimezoneOffset());
-    return `${dateWord(l)} ${hourWord(l)}`;
+    return dateWord(l);
   }
   function tileOf(s: Specimen): Array<Tile> {
     const got = unpack(s.code);
@@ -37,7 +37,8 @@
         s,
         sky: gradient(stripOf(got.sky, fate.top)),
         when: momentIn(l, new Date().getFullYear()),
-        shape: t("box.size", { shape: shapeWord(fate, s.full), size: fate.size.toFixed(1) }),
+        shape: shapeWord(fate, s.full),
+        size: t("box.size", { size: fate.size.toFixed(1) }),
         kept: t("box.saved", { date: keptAt(s.saved) }),
       },
     ];
@@ -89,7 +90,9 @@
           <a href="{import.meta.env.BASE_URL}#k={c.s.code}">
             <img src={c.s.plate} alt="" width="560" height="560" />
             <p>
-              <b>{c.s.name}</b><span>{c.when}</span>{#if c.shape}<span>{c.shape}</span>{/if}<small>{c.kept}</small>
+              <b>{c.s.name}</b><span>{c.when}</span>{#if c.shape}<span>{c.shape}</span>{/if}<span>{c.size}</span><small>
+                {c.kept}
+              </small>
             </p>
           </a>
         </li>

@@ -334,6 +334,21 @@ nav a {
   rotate: 23.7deg;
   pointer-events: none;
 }
+/* 触れた所の高度。指に隠れないように、上へ離して出す */
+.tag {
+  position: fixed;
+  z-index: 1;
+  margin: 0;
+  translate: -50% calc(-100% - 30px);
+  padding: 2px 12px;
+  border-radius: 16px;
+  color: #0a1826;
+  background: #f4f8fc;
+  font-size: 17px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
 .leaving .gauge {
   opacity: 0;
 }
@@ -371,6 +386,7 @@ nav a {
   overflow-wrap: anywhere;
 }
 .card p {
+  white-space: pre-line;
   margin: 0;
   font-size: 16px;
   font-weight: 500;
@@ -490,6 +506,15 @@ nav a {
 .onward.empty button svg {
   grid-column: -2;
   grid-row: 1;
+}
+/* いちばん勧める行き先は、ほかの行と分けて、はっきり押せる形にする */
+.onward.empty button.main {
+  margin: 0 0 6px;
+  padding: 0 22px;
+  border-radius: 24px;
+}
+.onward.empty:has(.main) {
+  border-top: 0;
 }
 .onward.empty button + button {
   margin: 0;
@@ -619,19 +644,15 @@ nav a {
 .stand {
   position: fixed;
   z-index: 6;
-  left: 50%;
-  top: max(10px, env(safe-area-inset-top));
-  translate: -50% 0;
-  width: max-content;
-  max-width: calc(100vw - 32px);
+  inset: 0 0 auto;
 }
 .toast {
   display: flex;
   align-items: center;
-  gap: 18px;
-  min-height: 48px;
-  padding: 6px 22px;
-  border-radius: 24px;
+  justify-content: center;
+  gap: 24px;
+  min-height: 72px;
+  padding: max(10px, env(safe-area-inset-top)) 20px 10px;
   color: #0a1826;
   background: #f4f8fc;
   animation: rise 0.35s cubic-bezier(0.2, 0.9, 0.25, 1);

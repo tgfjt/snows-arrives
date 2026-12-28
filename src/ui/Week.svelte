@@ -67,25 +67,32 @@
     ].filter((m) => m.to > m.from && day.count > 0),
   );
   const inside = (i: number) => Math.min(fates.length - 1, Math.max(0, i));
+  let row: HTMLDivElement;
+  /** 選んだ日が、横に送った先に隠れないようにする */
+  $effect(() => {
+    const on = day && row.querySelector<HTMLElement>("[aria-current]");
+    if (on) {
+      row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+    }
+  });
   /** 日を替えても、時刻は変えない */
   function toDay(d: Day) {
     const same = d.from + at(index).hour - at(d.from).hour;
     onpick(inside(Math.max(d.from, Math.min(d.from + d.count - 1, same))));
   }
-  /** その日にできる、いちばん大きな結晶。地上に届くものを先に選ぶ */
-  function best(d: Day): { kind: string; tall: number } {
+  /** その日にできる結晶の種類。地上に届くものを先に選ぶ */
+  function best(d: Day): string {
     const all = fates.slice(d.from, d.from + d.count).filter((f) => f !== null);
     for (const [kind, test] of [
       ["snow", isSnow],
       ["wet", isSleet],
       ["lost", isLost],
     ] as const) {
-      const sizes = all.filter(test).map(tall);
-      if (sizes.length > 0) {
-        return { kind, tall: Math.max(...sizes) };
+      if (all.some(test)) {
+        return kind;
       }
     }
-    return { kind: "", tall: 0 };
+    return "none";
   }
   const said = $derived.by(() => {
     const f = fates[index];
@@ -109,13 +116,13 @@
 </script>
 
 <div class="week">
-  <div class="days" role="group" aria-label={t("calendar.days")}>
+  <div class="days" bind:this={row} role="group" aria-label={t("calendar.days")}>
     {#each days as d (d.from)}
       {#if d.count > 5}
         <button aria-current={d === day ? "date" : undefined} onclick={() => toDay(d)}>
           <small>{d.week}</small>
           <b>{d.date}</b><span class="sr">{t("calendar.day")}</span>
-          <i class={best(d).kind} style:height="{best(d).tall * 22}px"></i>
+          <i class={best(d)}></i>
         </button>
       {/if}
     {/each}
@@ -152,7 +159,7 @@
   </div>
   <div class="ticks" aria-hidden="true">
     {#each [0, 6, 12, 18] as h (h)}
-      <span style:left="{((h + 0.5) / 24) * 100}%">{hourWord({ hour: h, minute: 0 })}</span>
+      <span style:left="{((h + 0.5) / 24) * 100}%">{t("calendar.tick", { hour: h })}</span>
     {/each}
   </div>
   <p class="key">
@@ -180,7 +187,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin: 0 -10px 8px;
+    margin: 4px -10px 14px;
   }
   .hour p {
     margin: 0;
@@ -239,8 +246,8 @@
     border-bottom: 1px dashed color-mix(in srgb, var(--panel-ink) 40%, transparent);
   }
   .here {
-    top: -7px;
-    bottom: -7px;
+    top: 0;
+    bottom: 0;
     width: 3px;
     margin-left: -1.5px;
     border-radius: 1.5px;
@@ -252,7 +259,7 @@
     content: "";
     position: absolute;
     left: 50%;
-    bottom: -12px;
+    bottom: -13px;
     width: 22px;
     height: 22px;
     translate: -50% 0;
@@ -262,7 +269,7 @@
   }
   .key {
     font-weight: 500;
-    margin: 8px 0 0;
+    margin: 14px 0 0;
     font-size: 15px;
     line-height: 1.7;
     word-break: keep-all;
@@ -295,13 +302,18 @@
   .days {
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    margin: 0 0 6px;
+    /* 指で押し分けられる幅を保ち、収まらない日は横に送る */
+    grid-auto-columns: minmax(46px, 1fr);
+    margin: 0 calc(var(--side) * -1) 6px;
+    padding: 0 calc(var(--side) - 8px);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
   }
   .days button {
     display: grid;
     justify-items: center;
-    padding: 8px 3px 6px;
+    padding: 8px 3px 10px;
     border-radius: 10px;
     line-height: 1.3;
     font-variant-numeric: tabular-nums;
@@ -317,17 +329,21 @@
     font-weight: 500;
   }
   .days button {
-    grid-template-rows: auto auto 26px;
+    grid-template-rows: auto auto 14px;
   }
   .days i {
     position: static;
     align-self: end;
-    width: 12px;
-    border-radius: 2px 2px 0 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
     background: currentColor;
   }
   .days .wet {
     background: #7fb4ea;
+  }
+  .days .none {
+    background: transparent;
   }
   .days .lost {
     opacity: 0.4;
@@ -344,9 +360,6 @@
     position: absolute;
     white-space: nowrap;
     translate: -50% 0;
-  }
-  .ticks span:first-child {
-    translate: -8px 0;
   }
   small {
     font-size: 14px;
@@ -369,15 +382,15 @@
   /* 小さなスマートフォンでも、色の説明までを一度に見せる */
   @media (max-width: 767px) and (max-height: 700px) {
     .days {
-      margin: 0;
+      margin-bottom: 0;
     }
     .days button {
-      padding: 2px 3px;
-      grid-template-rows: auto auto 20px;
+      padding: 2px 3px 6px;
+      grid-template-rows: auto auto 13px;
       line-height: 1.2;
     }
     .hour {
-      margin-bottom: 4px;
+      margin: 0 -10px 6px;
     }
     .strip,
     .strip svg {

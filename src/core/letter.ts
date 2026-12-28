@@ -81,14 +81,22 @@ export function growsAt(fate: Fate, h: number): boolean {
 
 /** すきまがこれより少なければ、見た目は六角の板。これより多ければ、枝は細かく見える */
 const SOLID = 0.86;
+/** ここまで詰まっていれば、枝というより、縁に切れこみのある大きな形に見える */
+const BROAD = 0.7;
 const LACY = 0.56;
 /** 空気から決まる形の名前を、実際に育って見えている形に合わせる。full は六角形に対する氷の詰まり具合 */
-function seen<K extends Kind | "tip">(kind: K, full: number): K | "plate" | "sector" {
+function seen<K extends Kind | "tip">(kind: K, full: number): K | "plate" | "wide" | "sector" {
+  if (kind === "plate") {
+    return full > 0 && full <= SOLID ? "wide" : kind;
+  }
   if (kind !== "fern" && kind !== "sector" && kind !== "tip") {
     return kind;
   }
   if (full > SOLID) {
     return "plate";
+  }
+  if (full > BROAD) {
+    return "wide";
   }
   return kind === "fern" && full > LACY ? "sector" : kind;
 }
@@ -117,7 +125,17 @@ export function layerLine(fate: Fate, h: number, full?: number): string {
   const own = s.air.t > 0 ? "still" : shapeOf(fate, fate.steps.indexOf(s));
   const kind = full === undefined ? own : seen(own, full);
   // 角が枝に伸びて見えるまでは、六角の板。そのあとは、板とは言わない
-  const early = (s.r / Math.max(fate.size / 2, 0.03)) * cellsFor(fate.size) < 26 || (full ?? 0) > SOLID;
+  const early =
+    full === undefined
+      ? (s.r / Math.max(fate.size / 2, 0.03)) * cellsFor(fate.size) < 26
+      : full > SOLID || (s.r / Math.max(fate.size / 2, 0.03)) * cellsFor(fate.size) < 9;
+  // 乾いた空気でも、目に見えて痩せるまでは「小さくなる」とは言わない
+  if (kind === "dry" && s.r > (fate.size / 2) * 0.86) {
+    return t("falling.layer.dryAir");
+  }
+  if (kind === "wide") {
+    return t(early ? "falling.layer.plate" : "falling.layer.wide");
+  }
   if (kind === "plate" || ((kind === "fern" || kind === "sector") && early)) {
     return t(early ? "falling.layer.plate" : "falling.layer.wide");
   }
@@ -212,11 +230,11 @@ function dampest(levels: Sky["levels"]): number {
 export function story(fate: Fate, levels: Sky["levels"] = [], full = 0): Story {
   if (fate.ending === "none") {
     const most = dampest(levels);
-    const body = [t("letter.why")];
-    if (most > 0 && most < 90) {
-      body.push(t("letter.dry", { humidity: Math.round(most) }));
-    }
-    return { title: t("letter.title.none"), body };
+    const dry = most > 0 && most < 90;
+    return {
+      title: t("letter.title.none"),
+      body: [dry ? t("letter.dry", { humidity: Math.round(most) }) : t("letter.why")],
+    };
   }
   const end = (fate.ending === "rain" ? fate.rainAt : fate.goneAt) ?? fate.steps.at(-1)?.h ?? 0;
   const values = { height: plain(end), birth: plain(fate.birth), duration: duration((fate.birth - end) / FALL) };
