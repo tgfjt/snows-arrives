@@ -3,7 +3,7 @@
   import { fateOf } from "../core/fate.ts";
   import { unpack } from "../core/code.ts";
   import { shapeWord } from "../core/letter.ts";
-  import { backdrop, lookAt } from "../core/look.ts";
+  import { deepdrop, lookAt } from "../core/look.ts";
   import { sunAltitude } from "../core/sun.ts";
   import { specimens } from "../data/store.ts";
   import type { Specimen } from "../data/store.ts";
@@ -37,7 +37,7 @@
     return [
       {
         s,
-        sky: backdrop(lookAt(sunAltitude(got.sky.time, got.sky.lat, got.sky.lon))),
+        sky: deepdrop(lookAt(sunAltitude(got.sky.time, got.sky.lat, got.sky.lon))),
         when: momentIn(l, new Date().getFullYear()),
         shape: shapeWord(fate, s.full),
         size: t("box.size", { size: fate.size.toFixed(1) }),

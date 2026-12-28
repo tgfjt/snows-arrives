@@ -76,6 +76,7 @@
       trouble = "";
       typing = false;
       dialog.showModal();
+      dialog.scrollTop = 0;
     } else if (!open && dialog.open) {
       dialog.close();
     }
@@ -161,7 +162,7 @@
       {/if}
     </header>
 
-    {#if trouble}<p class="note" role="alert">{trouble}</p>{/if}
+    {#if trouble}<p class="note" role="alert">{soft(trouble)}</p>{/if}
 
     {#if aim === "time"}
       {#if !place}
@@ -192,7 +193,7 @@
           {/each}
         </ul>
       {:else if !trouble}
-        <p class="note">{t("places.notFound")}</p>
+        <p class="note">{soft(t("places.notFound"))}</p>
       {/if}
     {:else}
       <div class="locate">
@@ -200,7 +201,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 4.5 4.5 11l6.6 1.9L13 19.5z" /></svg>
           {t(locating ? "places.locating" : "places.locate")}
         </button>
-        <p>{t("places.locatePrivacy")}</p>
+        <p>{soft(t("places.locatePrivacy"))}</p>
       </div>
 
       <h3>{t("places.snowlandsTitle")}</h3>
@@ -208,7 +209,7 @@
         {#each SNOWLANDS as p (p.name)}
           <li>
             <button aria-current={p.name === place?.name} onclick={() => onplace(p)}>
-              <b>{p.name}</b><span>{p.note}</span>
+              <b>{p.name}</b><span>{soft(p.note ?? "")}</span>
               {@render go()}
             </button>
           </li>
@@ -221,7 +222,7 @@
           {#if p.tag && p.tag in LINKS}
             <a href={LINKS[p.tag]} target="_blank" rel="noreferrer">{p.text}</a>
           {:else}
-            {p.text}
+            {soft(p.text)}
           {/if}
         {/each}
       </p>
@@ -361,8 +362,12 @@
     line-height: 1.7;
   }
   .locate p,
-  .source {
+  .note,
+  .source,
+  li span {
     text-wrap: pretty;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
   .source a {
     color: inherit;

@@ -31,12 +31,16 @@ export interface Frame {
   /** 雲の中にいる度合い、下に雲海が見える度合い */
   fog: number;
   banks: number;
+  /** 雲の底を見上げている度合い */
+  under: number;
+  /** 雲のない空と、雪のない山を見せる度合い */
+  clear: number;
   /** 地平の縦の位置 0..1 */
   horizon: number;
   /** 地面の縁がある、縦の位置 px。見えないときは画面より下 */
   ground: number;
-  /** 地面が、雪ではなく雨にぬれているか */
-  wet: boolean;
+  /** 地面のぬれかた。0 = 雪、0.5 = 水をふくんだ雪、1 = 雨の水 */
+  wet: number;
   /** 降っている雪と雨の濃さ 0..1 */
   snow: number;
   rain: number;
@@ -190,7 +194,9 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
     if (same && Math.abs(span / drawn.span - 1) < 0.004) {
       return;
     }
-    into(target, want, want, want !== size, () => field.use({ uLife: life }, { uSize: want, uSpan: span, uNow: now }));
+    into(target, want, want, want !== size, () =>
+      field.use({ uLife: life }, { uSize: want, uSpan: span, uNow: now, uCells: cells }),
+    );
     drawn = { version, now, span };
     size = want;
   };
@@ -214,6 +220,7 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
       uHor: f.horizon,
       uFog: f.fog,
       uBanks: f.banks,
+      uUnder: f.under,
       uSeed: f.seed,
       uSunX: 0.62,
       // 雲は遠いので、手前の雪よりずっと遅く動く
@@ -260,7 +267,9 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
         uSway: f.sway,
         uSnow: f.snow,
         uRain: f.rain,
-        uWet: f.wet ? 1 : 0,
+        uWet: f.wet,
+        uClear: f.clear,
+        uBase: f.under,
         uGround: f.ground,
         uText: f.text,
         uRing: [...f.rings, 0],
@@ -306,7 +315,8 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
     plate(p, look, n) {
       const f: Frame = {
         ...p,
-        look,
+        // 空の暖かい光が氷に濁って写らないように、青白い光だけで照らす
+        look: { ...look, glow: look.mid, lamp: [0.94, 0.98, 1] },
         width: n,
         height: n,
         dpr: 1,
@@ -321,9 +331,11 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
         seed: 2.3,
         fog: 0,
         banks: 0,
+        under: 0,
+        clear: 0,
         horizon: 0.72,
         ground: 9e4,
-        wet: false,
+        wet: 0,
         snow: 0,
         rain: 0,
         text: [-9e3, 9e4, 0, 0],

@@ -109,3 +109,6 @@ export const css = (c: Rgb): string => `rgb(${byte(c[0])} ${byte(c[1])} ${byte(c
 
 /** 結晶の一覧で背景にする、その空の色 */
 export const backdrop = (l: Look): string => `linear-gradient(${css(l.zen)}, ${css(l.mid)})`;
+/** 上に淡い字を載せる一枚の背景。下まで、字が読める暗さに保つ */
+export const deepdrop = (l: Look): string =>
+  `linear-gradient(${css(l.zen)}, ${css(mixed(l, { ...l, mid: l.zen }, 0.62).mid)})`;

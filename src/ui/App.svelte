@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { airAt, smooth } from "../core/sky.ts";
   import type { Sky } from "../core/sky.ts";
   import { DZ, fateOf } from "../core/fate.ts";
@@ -182,24 +182,23 @@
   );
   const look = $derived(lookAt(sun));
   /** 下に置く字が濃いか。雨にぬれた地面は昼でも暗いので、淡い字にする */
-  const darkInk = $derived(inkIsDark(sun) && !(fate?.ending === "rain" && landed > 0.5));
+  const darkInk = $derived(inkIsDark(sun) && !(fate?.ending === "rain" && landed > 0.5) && !empty);
   const here = $derived(sky ? airAt(sky.levels, altitude) : null);
   const kept = $derived(saved !== undefined);
   const lineAt = (h: number): string =>
     fate ? layerLine(fate, h, full.length > 0 ? fullAt(full, (fate.top - h) / span) : undefined, full.at(-1)) : "";
   const layer = $derived(lineAt(altitude));
-  /** 育ちかたが変わったときの文を、しばらく出す */
-  let telling = $state(false);
+  /** 落ちているあいだ出しておく文。境目でちらつかないように、少し続いてから替える */
+  let told = $state("");
   let tellTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {
-    void layer;
-    if (phase !== "ready" || !grown || empty) {
-      telling = false;
+    const text = phase === "ready" && grown && !empty ? layer : "";
+    clearTimeout(tellTimer);
+    if (!text || !untrack(() => told)) {
+      told = text;
       return;
     }
-    telling = true;
-    clearTimeout(tellTimer);
-    tellTimer = setTimeout(() => (telling = false), 6500);
+    tellTimer = setTimeout(() => (told = text), 450);
   });
   /** 雪のある所まで、あと何 m か。途中で消える空では言わない */
   const signed = (n: number, places: number): string =>
@@ -308,6 +307,8 @@
     radius: number;
     cells: number;
     worn: number;
+    /** 結晶の姿の時刻 0..1。融けるにつれて、枝の先から戻る */
+    now: number;
     drop: [number, number, number];
     alive: number;
   }
@@ -318,7 +319,19 @@
     const y = wide ? H * 0.48 : H * 0.4;
     const most = wide ? H * 0.38 : Math.min(W * 0.4, H * 0.27);
     const height = fate ? fate.top - u * span : 0;
-    const v: View = { u, land, height, cx: x, cy: y, radius: most, cells: 60, worn: 0, drop: [0, 0, 0], alive: 1 };
+    const v: View = {
+      u,
+      land,
+      height,
+      cx: x,
+      cy: y,
+      radius: most,
+      cells: 60,
+      worn: 0,
+      now: u,
+      drop: [0, 0, 0],
+      alive: 1,
+    };
     if (!fate || empty) {
       return { ...v, alive: 0 };
     }
@@ -327,13 +340,36 @@
     const step = stepAt(fate, height);
     const size = step ? step.r / Math.max(fate.size / 2, 0.01) : 1;
     const passed = v.cells >= fullCells * 0.99;
+    const melt = step?.melt ?? 0;
+    // 融けるときは、細い枝の先から失われる。育った順を戻った姿に、丸みを足す
+    const back = (much: number): void => {
+      const from = fate.meltAt ?? height;
+      const want = fullCells * (1 - 0.86 * much);
+      // いまの大きさから少しずつ小さくなるように、その大きさだった高さまで戻る
+      let h = from;
+      while (h < fate.birth && cellsAt(h + DZ) >= want) {
+        h += DZ;
+      }
+      const [big, small] = [cellsAt(h), cellsAt(h + DZ)];
+      h += DZ * Math.min(1, Math.max(0, (big - want) / Math.max(big - small, 0.01)));
+      v.cells = Math.max(3, Math.min(big, want));
+      v.now = (fate.top - h) / span;
+      v.radius = most * (0.13 + 0.87 * (v.cells / fullCells) ** 0.62);
+    };
     if (whole) {
-      // みぞれは、角の取れた、ぬれた姿で着く
-      v.worn = fate.ending === "sleet" ? 0.16 * smooth(0, 0.5, step?.melt ?? 0) : 0;
-      v.radius += (rest.r - v.radius) * land;
+      // みぞれは、枝の先が融けて、ぬれた姿で着く
+      const wet = fate.ending === "sleet" && melt > 0;
+      if (wet) {
+        back(0.22 * smooth(0, 0.8, melt));
+        v.worn = 0.25 * smooth(0, 0.4, melt);
+      }
+      v.radius += (rest.r * (wet ? 0.86 : 1) - v.radius) * land;
       v.cx += (rest.x - v.cx) * land;
       v.cy += (rest.y - v.cy) * land;
-      v.cells += (landedCells * 1.01 - v.cells) * land;
+      if (!wet) {
+        v.cells += (landedCells * 1.01 - v.cells) * land;
+        v.now = land > 0.98 ? 1 : v.now;
+      }
       // 雪に触れて、わずかに沈んで止まる
       const s = (performance.now() - landAt) / 1000;
       v.cy += !still && land > 0.97 && s < 1.6 ? 7 * Math.exp(-4 * s) * Math.sin(9 * s) : 0;
@@ -341,24 +377,32 @@
     }
     if (fate.ending === "gone") {
       v.worn = passed ? 0.6 * smooth(0.95, 0.15, size) : 0;
-      v.radius *= passed ? 0.12 + 0.88 * smooth(0, 0.55, size) : 1;
-      v.alive = smooth(0, 90, height - (fate.goneAt ?? 0));
+      if (passed) {
+        // 最後の小さな粒まで見せる。氷の形は半分の大きさまでにして、その先は全体を縮める
+        const widest = fate.size / 2;
+        const halved = fate.steps.findLast((s) => s.r > widest * 0.5);
+        v.now = Math.min(v.now, halved ? (fate.top - halved.h) / span : 1);
+      }
+      v.radius *= passed ? 0.2 + 0.8 * smooth(0, 0.6, size) : 1;
+      v.alive = smooth(0, 40, height - (fate.goneAt ?? 0));
       return v;
     }
     // 融けるにつれて縮み、丸い雫になって、ぬれた地面へ落ちる
-    const melt = step?.melt ?? 0;
     const drop = Math.max(5, W * 0.032);
-    v.worn = 0.38 * smooth(0, 0.3, melt) + 0.42 * smooth(0.12, 0.42, melt);
-    v.radius += (drop * 1.3 - v.radius) * smooth(0.1, 1, melt) ** 1.4;
-    v.alive = 1 - smooth(0.8, 0.97, melt);
+    if (melt > 0) {
+      back(smooth(0, 0.8, melt));
+    }
+    v.worn = 0.25 * smooth(0, 0.35, melt) + 0.5 * smooth(0.6, 0.9, melt);
+    v.radius += (drop * 1.3 - v.radius) * smooth(0.55, 0.95, melt);
+    v.alive = 1 - smooth(0.86, 0.97, melt);
     const go = smooth(0.15, 0.8, land) ** 2;
-    v.drop = [v.cx, v.cy + (rest.ground + 60 - v.cy) * go, go < 0.995 ? drop * smooth(0.72, 0.95, melt) : 0];
+    v.drop = [v.cx, v.cy + (rest.ground + 60 - v.cy) * go, go < 0.995 ? drop * smooth(0.84, 0.96, melt) : 0];
     return v;
   }
   /** 高さごとの、雲の中にいる度合いと、下に雲海が見える度合い */
-  const cloudAt = (h: number): { fog: number; banks: number } => {
+  const cloudAt = (h: number): { fog: number; banks: number; under: number } => {
     if (!sky || !fate) {
-      return { fog: 0, banks: 1 };
+      return { fog: 0, banks: 1, under: 0 };
     }
     const wet = (z: number): number => smooth(78, 91, airAt(sky.levels, z).rh);
     // 雲の上の端から落ちはじめ、すぐに雲へ入る
@@ -368,8 +412,10 @@
       below = Math.max(below, wet(z));
     }
     const low = smooth(1500, 100, h - ground);
-    const fog = Math.max(wet(h) * 0.94, 0.42 + 0.3 * low) * away;
-    return { fog, banks: Math.max(1 - away, below * (1 - wet(h)) * (1 - low)) };
+    // 地上に近づくと雲の底を抜け、頭の上に雲が広がる
+    const under = Math.max(smooth(1500, 800, h - ground), (1 - below) * (1 - wet(h))) * away;
+    const fog = Math.max(wet(h) * 0.94, 0.42) * away * (1 - 0.86 * under);
+    return { fog, banks: Math.max(1 - away, below * (1 - wet(h)) * (1 - low)) * (1 - under), under };
   };
 
   const easeBoth = (p: number): number => p * p * p * (p * (p * 6 - 15) + 10);
@@ -400,6 +446,7 @@
     const before = fallPx ? (fall.pos / fallPx) * reach : 0;
     const quiet = still || paused || phase !== "ready";
     // 描くのが遅い端末でも、同じ時間で同じだけ進める
+    fall.calm = still;
     fall.step(
       Math.min(0.4, Math.max(0.001, raw / 1000)),
       scrollY + carry,
@@ -448,10 +495,20 @@
       return;
     }
     const pos = scrollY + carry;
-    if (phase !== "ready" || still || paused || choosing || empty || !grown || pos >= run) {
+    if (phase !== "ready" || choosing || empty || !grown || pos >= run) {
+      return;
+    }
+    if (pos > fallPx + 1) {
+      paused = false;
+    }
+    if (paused) {
       return;
     }
     if (pos > fallPx + 1 && idle) {
+      if (still) {
+        arrive();
+        return;
+      }
       // 着きはじめたら、着きおわるまで止まらない
       carry += H * 0.42 * dt;
     } else if (auto) {
@@ -460,10 +517,24 @@
       carry +=
         (fallPx * pace(u, busyUntil) * smooth(0, 1.6, s) + auto.rush * smooth(0, 1.8, s) * (1 - smooth(3.4, 8, s))) *
         dt;
-    } else if (idle) {
-      carry += restSpeed(perMetre) * dt;
+    } else if (idle && now - lastInput > 1500) {
+      // 開いた直後のほかは、止めていないかぎり落ちつづける
+      auto = { start: now, rush: 0 };
     }
     carry = Math.min(carry, run - scrollY);
+  }
+
+  /** 動きを減らす設定では、着地の動きの代わりに、画面をなじませて結末に替える */
+  let fading = $state(false);
+  function arrive() {
+    if (fading) {
+      return;
+    }
+    fading = true;
+    setTimeout(() => {
+      jumpTo(run);
+      fading = false;
+    }, 320);
   }
 
   function shotOf(v: View): Frame {
@@ -473,7 +544,8 @@
     const rise = smooth(0.02, 0.9, v.land);
     const lands = whole || wet;
     const day = shownLook ?? look;
-    const melting = wet ? smooth(-DZ * 4, DZ * 30, (fate?.meltAt ?? -9e9) - v.height) : 0;
+    const sleet = fate?.ending === "sleet";
+    const melting = wet || sleet ? smooth(-DZ * 4, DZ * 30, (fate?.meltAt ?? -9e9) - v.height) * (sleet ? 0.6 : 1) : 0;
     const top = document.querySelector(".sky > header")?.clientHeight ?? 90;
     return {
       width: W,
@@ -484,7 +556,7 @@
       radius: v.radius,
       cells: v.cells,
       spin: fall.spin,
-      now: fate && v.land > 0.98 && whole ? 1 : Math.min(1, Math.max(v.u, (DZ / span) * 1.2)),
+      now: Math.min(1, Math.max(v.now, (DZ / span) * 1.2)),
       rings,
       worn: v.worn,
       alive: alive * v.alive,
@@ -493,11 +565,13 @@
       flow: fall.flow,
       sway: fall.sway,
       seed: ((sky?.time ?? 0) / 3600) % 17,
-      fog: cloud.fog + (0.8 - cloud.fog) * (lands ? v.land : 0),
-      banks: cloud.banks * (lands ? 1 - v.land : 1),
-      horizon: 0.62,
+      fog: empty ? 0 : cloud.fog,
+      banks: empty ? 0 : cloud.banks,
+      under: empty ? 0 : cloud.under,
+      clear: empty ? 1 : 0,
+      horizon: lands ? 0.62 + (rest.ground / H + 0.02 - 0.62) * rise : 0.62,
       ground: lands ? H + 60 + (rest.ground - H - 60) * rise : 9e4,
-      wet,
+      wet: wet ? 1 : sleet ? 0.5 : 0,
       snow: empty ? 0 : (1 - melting) * (fate?.ending === "gone" ? 1 - 0.8 * smooth(0.5, 1, v.u / reach) : 1),
       rain: melting,
       text: [top - 6, landed > 0.5 ? textTop.end : textTop.low, 0, darkInk ? 1 : 0],
@@ -582,7 +656,7 @@
     }
   });
   $effect(() => {
-    void [said, W, H, block, wide, paused, telling, next, goal, kept, phase];
+    void [said, W, H, block, wide, paused, told, next, goal, kept, phase];
     void tick().then(settle);
     void document.fonts.ready.then(() => {
       settle();
@@ -594,9 +668,7 @@
   /** 開いた直後だけ、結晶の枝が出るところまで早めに進め、そのまま静かな速さに落ち着く */
   function begin() {
     clearTimeout(introTimer);
-    if (still) {
-      return;
-    }
+    lastInput = performance.now();
     introTimer = setTimeout(() => {
       if (scrollY > 4 || choosing || paused || document.hidden || phase !== "ready" || !fate) {
         return;
@@ -617,6 +689,16 @@
     glide = null;
     auto = null;
     wake();
+  }
+  /** 人が送ったら、離した所で止めて、その高さの空気を見せる */
+  function grabbed() {
+    if (choosing) {
+      return;
+    }
+    touched();
+    if (phase === "ready" && grown && !empty) {
+      paused = scrollY < fallPx;
+    }
   }
   function toggle() {
     touched();
@@ -648,7 +730,7 @@
       scrollTo({ top: scrollY + lead, behavior: "instant" });
     }
     mine = scrollY;
-    touched();
+    grabbed();
   }
 
   // ---- 空を取り寄せる ----
@@ -878,7 +960,7 @@
   function plateOf(size: number): HTMLCanvasElement {
     const cells = landedCells;
     if (stage) {
-      return stage.plate({ cells, now: 1, rings, worn: fate?.ending === "sleet" ? 0.16 : 0 }, lookAt(40), size);
+      return stage.plate({ cells, now: 1, rings, worn: fate?.ending === "sleet" ? 0.2 : 0 }, lookAt(40), size);
     }
     const c = document.createElement("canvas");
     c.width = size;
@@ -1077,6 +1159,7 @@
       // 見ていないあいだも、雪は落ちていた
       const pos = scrollY + carry;
       if (hiddenAt && phase === "ready" && !still && !paused && !choosing && grown && pos > 0 && pos < fallPx) {
+        // 続きから落ちはじめる
         jumpTo(Math.min(fallPx, pos + ((Date.now() - hiddenAt) / 1000) * restSpeed(perMetre)));
       }
       hiddenAt = 0;
@@ -1105,14 +1188,17 @@
       }
     };
     const finger = (down: boolean) => () => {
-      touching = down;
-      touched();
+      // ボタンを押した指では、落下を止めない
+      if (down || touching) {
+        touching = down;
+        grabbed();
+      }
     };
     const [down, up] = [finger(true), finger(false)];
     canvas.addEventListener("webglcontextlost", onLost);
     canvas.addEventListener("webglcontextrestored", onBack);
     addEventListener("scroll", onScroll, { passive: true });
-    addEventListener("wheel", touched, { passive: true });
+    addEventListener("wheel", grabbed, { passive: true });
     canvas.addEventListener("touchstart", down, { passive: true });
     addEventListener("touchend", up, { passive: true });
     addEventListener("touchcancel", up, { passive: true });
@@ -1170,7 +1256,7 @@
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onBack);
       removeEventListener("scroll", onScroll);
-      removeEventListener("wheel", touched);
+      removeEventListener("wheel", grabbed);
       canvas.removeEventListener("touchstart", down);
       removeEventListener("touchend", up);
       removeEventListener("touchcancel", up);
@@ -1212,12 +1298,16 @@
 
 <svelte:window
   onkeydown={(e) => {
-    if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(e.key)) touched();
+    if (
+      ["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(e.key) &&
+      !(e.target as Element).closest("button, a, input")
+    )
+      grabbed();
   }}
 />
 
 <main class={{ sky: true, landed: landed > 0.5, bright: darkInk }} style:--veil={backdrop(look)}>
-  <canvas bind:this={canvas} class="view" aria-hidden="true"></canvas>
+  <canvas bind:this={canvas} class={["view", { fading }]} aria-hidden="true"></canvas>
   {#if noGl}
     <canvas class="flat" bind:this={flat} width="600" height="600" aria-hidden="true"></canvas>
   {/if}
@@ -1293,8 +1383,8 @@
             {t("falling.finish")}
           </button>
         </div>
-      {:else if telling}
-        <p class="say told">{soft(layer)}</p>
+      {:else if told}
+        <p class="say told">{soft(told)}</p>
       {/if}
       <div class="row">
         <p class="number">
@@ -1329,6 +1419,7 @@
             empty ? t("letter.title.none", { place: placeName, month: lastDay.month, day: lastDay.day }) : said.title,
           )}
         </h2>
+        {#if whole && said.body[0]}<p class="why">{soft(said.body[0])}</p>{/if}
         {#if whole}
           <div class="two">
             <button aria-pressed={kept} disabled={!grown} onclick={() => void keepIt()}>

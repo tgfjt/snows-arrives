@@ -76,6 +76,9 @@ export class Descent {
   /** 着くときの向き。元の姿に重なる向きのうち、いちばん近いもの */
   private rest = REST;
 
+  /** 動きを減らす設定か。まわりの雪と結晶の向きを動かさない */
+  calm = false;
+
   /** その場に置く。速さは生まれない */
   place(pos: number): void {
     this.pos = pos;
@@ -95,6 +98,10 @@ export class Descent {
       this.pos = target;
     }
     this.v = (this.pos - before) / dt;
+    if (this.calm) {
+      this.landed = landed;
+      return;
+    }
     const rate = drift(this.v) * (1 - landed) - drift(snow) * landed;
     this.flow += rate * dt;
     this.sway += Math.abs(rate) * dt * 0.07;

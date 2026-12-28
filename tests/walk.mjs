@@ -331,16 +331,20 @@ const walks = {
     await p.getByRole("button", { name: ja.falling.finish }).click();
     await p.waitForFunction(() => document.querySelector("main.landed"), null, { timeout: 30_000 });
   },
-  async 触れたあとはゆっくり落ちつづける(t) {
+  async 送ると止まり続けられる(t) {
     const p = await t.open({ motion: true, sky: "nagaoka", w: 390, h: 640 });
     await p.mouse.move(200, 100);
     await p.mouse.wheel(0, 300);
     await p.waitForTimeout(3000);
-    const from = [await height(p), await p.evaluate(() => performance.now())];
-    await p.waitForTimeout(8000);
-    const speed = (from[0] - (await height(p))) / (((await p.evaluate(() => performance.now())) - from[1]) / 1000);
-    t.note(`${speed.toFixed(2)}m/s`);
-    ok(speed > 3 && speed < 6.5, `秒速 4.8m ではない ${speed}`);
+    const at = await height(p);
+    await p.waitForTimeout(2000);
+    eq(await height(p), at, "手を離したあとも落ちている");
+    await p.locator(".row .hold", { hasText: ja.falling.resume }).click();
+    await p.waitForTimeout(3000);
+    ok(at - (await height(p)) > 60, "「続ける」を押しても、落ちない");
+    // キーボードの空白でも、ボタンが働く
+    await p.locator(".row .hold").press("Space");
+    await p.locator(".row .hold", { hasText: ja.falling.resume }).waitFor();
   },
   async 手を離すとすべてが同時に静まる(t) {
     const p = await t.open({ motion: true, sky: "nagaoka", w: 800, h: 560 });
@@ -846,20 +850,21 @@ const walks = {
       [1440, 900],
       [2560, 1440],
     ]),
-  async 動きを減らす設定では完全に止まる(t) {
+  async 動きを減らす設定でも最後まで進む(t) {
     const p = await t.open({ sky: "nagaoka", init: counted });
-    await steps.at(p, 0.4);
+    const from = await height(p);
+    await p.waitForTimeout(6000);
+    ok(from - (await height(p)) > 60, "触れずに待っても、落ちない");
+    await p.locator(".row .hold").click();
     const count = () => p.evaluate(() => window.frames_);
     for (let i = 0, was = -1; i < 12 && was !== (was = await count()); i++) {
       await p.waitForTimeout(1000);
     }
-    const [a, b] = [await count(), await y(p)];
+    const [a, b] = [await count(), await height(p)];
     await p.waitForTimeout(1500);
-    eq([await count(), await y(p)], [a, b], "止まらない");
-    await p.mouse.move(400, 100);
-    await p.mouse.wheel(0, 300);
-    await p.waitForTimeout(300);
-    ok((await count()) > a, "触れても動き出さない");
+    eq([await count(), await height(p)], [a, b], "止まらない");
+    await p.locator(".row .hold").click();
+    await p.waitForFunction(() => document.querySelector("main.landed"), null, { timeout: 90_000 });
   },
   async 隠れているあいだも落ちる(t) {
     const p = await t.open({ motion: true, sky: "nagaoka", w: 700, h: 500, init: counted });
@@ -869,12 +874,9 @@ const walks = {
         Object.defineProperty(document, "hidden", { value: v, configurable: true });
         document.dispatchEvent(new Event("visibilitychange"));
       }, v);
-    // 結晶がスクロールに追いついてから測る
-    let from = await height(p);
-    for (let was = Infinity; Math.abs(was - from) > 2;) {
-      await p.waitForTimeout(500);
-      [was, from] = [from, await height(p)];
-    }
+    await p.locator(".row .hold", { hasText: ja.falling.resume }).click();
+    await p.waitForTimeout(1000);
+    const from = await height(p);
     await hide(true);
     await p.waitForTimeout(300);
     const a = await p.evaluate(() => window.frames_);
@@ -886,7 +888,7 @@ const walks = {
     await p.waitForTimeout(500);
     const fell = from - ((await p.locator(".number b").count()) ? await height(p) : 0);
     t.note(`10分で ${fell}m`);
-    // 秒速 4.8m。10 分あれば、落下の終わりまで届く
+    // 10 分あれば、落下の終わりまで届く
     ok(fell > 1500, `10分で落ちた高さ ${fell}`);
   },
   async 記憶量(t) {

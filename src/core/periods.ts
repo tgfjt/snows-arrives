@@ -61,7 +61,7 @@ export function periodsOf(fates: Array<Fate | null>, now: number, hourOf: (i: nu
   });
 }
 
-/** 時刻 i のあとに来る、次の時間帯。同じ時間帯のなかでは、空気の変わる 6 時間あとを勧める */
+/** 時刻 i のあとに始まる、次の時間帯 */
 export function nextPeriod(days: Array<Day>, i: number): Period | null {
-  return days.flatMap((d) => d.periods).find((p) => p.from > i && p.open >= i + 6) ?? null;
+  return days.flatMap((d) => d.periods).find((p) => p.from > i) ?? null;
 }
