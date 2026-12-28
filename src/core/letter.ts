@@ -127,9 +127,9 @@ export function layerLine(fate: Fate, h: number, full?: number, last = full): st
     full === undefined
       ? (s.r / Math.max(fate.size / 2, 0.03)) * cellsFor(fate.size) < 26
       : full > SOLID || (s.r / Math.max(fate.size / 2, 0.03)) * cellsFor(fate.size) < 5;
-  // 乾いた空気でも、目に見えて痩せるまでは「小さくなる」とは言わない
-  if ((kind === "dry" && s.r > (fate.size / 2) * 0.86) || (kind === "still" && s.air.rh < 90)) {
-    return t("falling.layer.dryAir");
+  // 乾いた空気でも、目に見えて痩せるまでは「小さくなる」とは言わない。湿度の高い所では、足りないとも言わない
+  if ((kind === "dry" && s.r > (fate.size / 2) * 0.86) || kind === "still") {
+    return t(s.air.rh < 80 ? "falling.layer.dryAir" : "falling.layer.still");
   }
   if (kind === "wide") {
     return t(early ? "falling.layer.plate" : "falling.layer.wide");

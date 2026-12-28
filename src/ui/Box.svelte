@@ -231,6 +231,17 @@
   .few {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
   }
+  @media (max-height: 480px) {
+    .few {
+      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    }
+    .few a {
+      display: grid;
+      grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
+      gap: 18px;
+      align-items: center;
+    }
+  }
   @media (max-width: 767px) {
     header {
       padding: 8px 20px;

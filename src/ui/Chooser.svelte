@@ -432,8 +432,9 @@
     dialog {
       inset: auto 0 0;
       width: 100%;
-      height: 86svh;
-      max-height: 86svh;
+      /* 場所と日時の文字にはかからない高さ */
+      height: min(86svh, 100svh - 104px);
+      max-height: none;
       border-radius: 16px 16px 0 0;
     }
     /* 探しているあいだは上まで広げ、キーボードが出ても結果が見えるようにする */
