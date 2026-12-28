@@ -1300,7 +1300,7 @@
   onkeydown={(e) => {
     if (
       ["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(e.key) &&
-      !(e.target as Element).closest("button, a, input")
+      !(e.target as Element).closest(e.key === " " ? "button, a, input" : "input")
     )
       grabbed();
   }}

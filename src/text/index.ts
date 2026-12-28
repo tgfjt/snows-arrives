@@ -91,7 +91,7 @@ export function t<K extends TextKey>(key: K, ...[values]: Fill<K>): string {
  */
 export const soft = (text: string): string =>
   text
-    .replaceAll(/(から|まで|[はがをでにと]|の(?!広))(?=[\p{Script=Han}\d−])/gu, "$1\u200B")
+    .replaceAll(/(から|まで|[はがをでにと]|の(?![広中]))(?=[\p{Script=Han}\d−])/gu, "$1\u200B")
     // 「0℃より」の途中でも折らない
     .replaceAll(/℃(?=\p{Script=Hiragana})/gu, "℃\u2060");
 
