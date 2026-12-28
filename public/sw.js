@@ -1,6 +1,10 @@
 // 一度開けば、通信がなくても開けるようにする。空のデータはここでは扱わない（IndexedDB 側で持つ）。
 const CACHE = "snows-arrives-v1";
-const PAGES = ["/", "/box"];
+// このファイルが置かれたパス。サイトはドメインの直下にないこともある
+const HOME = new URL("./", self.location.href).pathname;
+const BOX = `${HOME}box`;
+const ASSETS = `${HOME}assets/`;
+const PAGES = [HOME, BOX];
 const own = (list) => list.filter((u) => new URL(u, self.location.href).origin === self.location.origin);
 
 async function hold(urls) {
@@ -17,15 +21,13 @@ async function hold(urls) {
 /** 最初のページから部品の名前をたどり、画面・計算の部品をひととおり控える（空の代替経路の wasm は大きいので除く） */
 async function gather() {
   const cache = await caches.open(CACHE);
-  const fonts = ["sans-400", "sans-500", "mincho-400"].map((n) => `/fonts/snow-${n}.woff2`);
-  await cache.addAll([...PAGES, "/places.json", "/icon.svg", "/manifest.webmanifest", ...fonts]);
+  const fonts = ["sans-400", "sans-500", "mincho-400"].map((n) => `${HOME}fonts/snow-${n}.woff2`);
+  await cache.addAll([...PAGES, ...["places.json", "icon.svg", "manifest.webmanifest"].map((n) => HOME + n), ...fonts]);
   const seen = new Set();
   let todo = PAGES;
   while (todo.length > 0) {
     const texts = await Promise.all(todo.map(async (u) => (await cache.match(u))?.text() ?? ""));
-    const next = texts.flatMap((t) =>
-      Array.from(t.matchAll(/[\w.-]+-[\w-]{8}\.(?:js|css)\b/g), (m) => `/assets/${m[0]}`),
-    );
+    const next = texts.flatMap((t) => Array.from(t.matchAll(/[\w.-]+-[\w-]{8}\.(?:js|css)\b/g), (m) => ASSETS + m[0]));
     todo = [...new Set(next)].filter((u) => !seen.has(u));
     for (const u of todo) {
       seen.add(u);
@@ -39,7 +41,7 @@ async function gather() {
 /** 新しい版が出たら、部品をそろえ直し、使わなくなった古い部品を手放す */
 async function renew(res) {
   const cache = await caches.open(CACHE);
-  const [now, held] = await Promise.all([res.text(), cache.match("/").then((r) => r?.text())]);
+  const [now, held] = await Promise.all([res.text(), cache.match(HOME).then((r) => r?.text())]);
   if (now === held) {
     return;
   }
@@ -51,7 +53,7 @@ async function renew(res) {
   const keys = await cache.keys();
   const stale = keys.filter((k) => {
     const { pathname } = new URL(k.url);
-    return /^\/assets\/.+\.(?:js|css)$/.test(pathname) && !used.has(pathname);
+    return pathname.startsWith(ASSETS) && /\.(?:js|css)$/.test(pathname) && !used.has(pathname);
   });
   await Promise.all(stale.map((k) => cache.delete(k)));
 }
@@ -79,7 +81,7 @@ self.addEventListener("fetch", (e) => {
     }
     return res;
   };
-  if (url.pathname.startsWith("/assets/")) {
+  if (url.pathname.startsWith(ASSETS)) {
     // 名前に内容の指紋が入っているので、控えがあればそれでよい
     e.respondWith(caches.match(e.request).then((hit) => hit ?? fetch(e.request).then(keep)));
   } else if (e.request.mode === "navigate") {
@@ -87,12 +89,12 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(
       fetch(e.request)
         .then((res) => {
-          if (res.ok && url.pathname === "/") {
+          if (res.ok && url.pathname === HOME) {
             e.waitUntil(renew(res.clone()));
           }
           return res;
         })
-        .catch(() => caches.match(url.pathname === "/box" ? "/box" : "/")),
+        .catch(() => caches.match(url.pathname === BOX ? BOX : HOME)),
     );
   } else {
     e.respondWith(

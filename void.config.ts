@@ -1,4 +1,5 @@
 import { defineConfig } from "void/config";
+import { BASE } from "./scripts/base.ts";
 import ja from "./src/text/ja.json" with { type: "json" };
 
 export default defineConfig({
@@ -21,14 +22,14 @@ export default defineConfig({
     link: [
       ...["snow-sans-400", "snow-sans-500"].map((name) => ({
         rel: "preload",
-        href: `/fonts/${name}.woff2`,
+        href: `${BASE}fonts/${name}.woff2`,
         as: "font",
         type: "font/woff2",
         crossorigin: "anonymous",
       })),
-      { rel: "icon", href: "/icon.svg", type: "image/svg+xml" },
-      { rel: "apple-touch-icon", href: "/icon-180.png" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "icon", href: `${BASE}icon.svg`, type: "image/svg+xml" },
+      { rel: "apple-touch-icon", href: `${BASE}icon-180.png` },
+      { rel: "manifest", href: `${BASE}manifest.webmanifest` },
     ],
   },
 });

@@ -56,7 +56,7 @@ export interface Gazetteer {
 let gazetteer: Promise<Gazetteer> | null = null;
 
 async function load(): Promise<Gazetteer> {
-  const res = await fetch("/places.json");
+  const res = await fetch(`${import.meta.env.BASE_URL}places.json`);
   if (!res.ok) {
     throw new Error(`places ${res.status}`);
   }

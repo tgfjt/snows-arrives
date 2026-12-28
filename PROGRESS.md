@@ -7,9 +7,12 @@
 ## 次にすること
 
 - [NEEDS_HUMAN.md](NEEDS_HUMAN.md) の項目を人が確認します。
-- Web に公開するかどうかを決めます。
 
-公開するときは、`pnpm run build` で `dist/client` に作られるファイルを、ドメインのルートに置きます。`/box` では `box.html` を返すように設定します。Void で公開する場合は `npx void deploy` を使います。Void のアカウントが必要です。
+## 公開のしかた
+
+`claude/project-thread-gi76da` ブランチに push すると、GitHub Actions がテストとビルドを行い、GitHub Pages に公開します。設定は `.github/workflows/pages.yml` にあります。公開先は https://tgfjt.github.io/snows-arrives/ です。
+
+ドメインの直下以外に置くときは、`SITE_BASE=/snows-arrives/ pnpm run build` のように、置く場所を指定してビルドします。
 
 ## 既知の問題
 

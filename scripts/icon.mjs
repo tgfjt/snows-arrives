@@ -4,6 +4,7 @@ import path from "node:path";
 import { chromium } from "playwright";
 import { mockSky, NOW } from "../tests/fixture.mjs";
 import { serve } from "../tests/serve.mjs";
+import { BASE } from "./base.ts";
 
 const out = path.resolve(import.meta.dirname, "../public");
 const server = await serve(4777);
@@ -12,7 +13,7 @@ const page = await browser.newPage({ viewport: { width: 900, height: 700 }, redu
 await page.clock.install({ time: NOW });
 await page.clock.resume();
 await mockSky(page, process.argv[2] ?? "nagaoka");
-await page.goto("http://localhost:4777/");
+await page.goto(`http://localhost:4777${BASE}`);
 await page.waitForSelector(".handle");
 await page.click(".where");
 await page.locator(".strip input").fill(process.argv[3] ?? "120");

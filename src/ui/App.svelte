@@ -1129,7 +1129,7 @@
     if (!code) {
       return;
     }
-    const url = `${location.origin}/#s=${code}`;
+    const url = `${location.origin}${import.meta.env.BASE_URL}#s=${code}`;
     const title = t("share.title", { heading, moment: at ? fullMomentWord(at) : "" });
     if (navigator.share && matchMedia("(pointer: coarse)").matches) {
       try {
@@ -1361,7 +1361,7 @@
   /** 通信がなくても開けるように、使った部品を端末に控える */
   async function shelter() {
     try {
-      await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
       const { active } = await navigator.serviceWorker.ready;
       new PerformanceObserver((list) => active?.postMessage(list.getEntries().map((r) => r.name))).observe({
         type: "resource",
@@ -1449,7 +1449,7 @@
           {/if}
         </svg>
       </button>
-      <a href="/box" bind:this={boxLink}>
+      <a href="{import.meta.env.BASE_URL}box" bind:this={boxLink}>
         {box.length ? t("tools.boxWithCount", { count: box.length }) : t("tools.box")}
       </a>
     </nav>

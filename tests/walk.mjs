@@ -6,13 +6,14 @@ import { createRequire } from "node:module";
 import { chromium } from "playwright";
 import { NOW, mockSky } from "./fixture.mjs";
 import { serve } from "./serve.mjs";
+import { BASE } from "../scripts/base.ts";
 import ja from "../src/text/ja.json" with { type: "json" };
 
 const axe = fs.readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const shots = path.resolve(import.meta.dirname, "../shots");
 fs.mkdirSync(shots, { recursive: true });
 const port = 4300 + Math.floor(Math.random() * 500);
-const base = `http://localhost:${port}/`;
+const base = `http://localhost:${port}${BASE}`;
 const server = await serve(port);
 const browser = await chromium.launch({
   args: ["--js-flags=--expose-gc", "--autoplay-policy=no-user-gesture-required"],

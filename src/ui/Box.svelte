@@ -61,7 +61,7 @@
 
 <main class={{ none: failed || columns?.length === 0 }}>
   <header>
-    <a href="/">
+    <a href={import.meta.env.BASE_URL}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg>{t("box.back")}
     </a>
     <h1>{t("box.title")}</h1>
@@ -84,7 +84,7 @@
     <ul style:--n={columns.length}>
       {#each columns as c (c.s.id)}
         <li style:background={c.sky} style:color={c.ink}>
-          <a href="/#s={c.s.code}">
+          <a href="{import.meta.env.BASE_URL}#s={c.s.code}">
             <img src={c.s.plate} alt="" width="560" height="560" style:--k={c.scale} />
             <p><b>{c.s.name}</b><span>{c.date}</span><span>{c.hour}</span><span>{c.ending}</span></p>
           </a>

@@ -13,7 +13,7 @@
       {#if i > 0}<br />{/if}{l}
     {/each}
   </h1>
-  <a href="/">{t("notFound.home")}</a>
+  <a href={import.meta.env.BASE_URL}>{t("notFound.home")}</a>
   <!-- 着いたあとに残る、六つの枝の跡 -->
   <svg viewBox="-60 -60 120 120" aria-hidden="true">
     {#each [0, 60, 120, 180, 240, 300] as turn (turn)}
