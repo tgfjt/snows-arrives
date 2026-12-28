@@ -499,7 +499,7 @@ describe("落下", () => {
       expect(screens).toBeGreaterThanOrEqual(13.99);
       expect(screens).toBeLessThanOrEqual(30.01);
     }
-    expect(restSpeed(4)).toBeLessThan(16);
+    expect(restSpeed(4)).toBeLessThan(20);
   });
 });
 

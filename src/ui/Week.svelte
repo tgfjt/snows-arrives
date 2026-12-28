@@ -3,7 +3,7 @@
   import { css, hourColour } from "../core/strip.ts";
   import { ending } from "../core/letter.ts";
   import { dateWord, hourWord, local, yearWord } from "./time.ts";
-  import { t } from "../text/index.ts";
+  import { soft, t } from "../text/index.ts";
 
   interface Props {
     fates: Array<Fate | null>;
@@ -18,17 +18,58 @@
   let { fates, start, offset, lat, lon, now, index, onpick }: Props = $props();
 
   const at = (i: number) => local((start + i) * 3600, offset);
-  const days = $derived(fates.map((_, i) => ({ i, l: at(i) })).filter(({ l }) => l.hour === 0));
+  interface Day {
+    from: number;
+    count: number;
+    date: number;
+    week: string;
+    spoken: string;
+  }
+  /** この場所の時計で、日ごとに分ける */
+  const days = $derived.by(() => {
+    const out: Array<Day> = [];
+    for (let i = 0; i < fates.length; i++) {
+      const l = at(i);
+      const last = out.at(-1);
+      if (last?.date === l.day) {
+        last.count++;
+      } else {
+        out.push({ from: i, count: 1, date: l.day, week: l.week, spoken: dateWord(l) });
+      }
+    }
+    return out;
+  });
+  const day = $derived(days.findLast((d) => d.from <= index) ?? days[0]);
+  /** 選んだ日の、いちばん左の時刻。データが途中から始まる日も、0 時の位置を左の端にする */
+  const zero = $derived(day.from - at(day.from).hour);
+  const hours = Array.from({ length: 24 }, (_, i) => i);
   /** 夜と昼が、そのまま帯の色になる */
   const sky = $derived(
-    `linear-gradient(90deg,${fates.map((_, i) => css(hourColour((start + i) * 3600, lat, lon))).join(",")})`,
+    `linear-gradient(90deg,${hours.map((i) => css(hourColour((start + zero + i) * 3600, lat, lon))).join(",")})`,
   );
-  /** 地上まで届く雪の量を、下から積もったひと続きの形にする */
-  const heap = (keep: (f: Fate) => boolean) =>
-    fates.map((f, i) => (f && keep(f) ? `M${i - 0.02} 56V${(56 - tall(f)).toFixed(1)}H${i + 1.02}V56z` : "")).join("");
-  const snow = $derived(heap((f) => f.ending === "snow"));
-  const sleet = $derived(heap((f) => f.ending === "sleet"));
-  const tall = (f: Fate) => 6 + Math.min(1, f.size / 3.6) * 34;
+  /** 地上まで届く雪の大きさを、1 時間ずつの柱にする */
+  const heap = (from: number, to: number, base: number, keep: (f: Fate) => boolean) =>
+    Array.from({ length: to - from }, (_, k) => {
+      const f = fates[from + k];
+      return f && keep(f) ? `M${k - 0.02} ${base}V${(base * (1 - tall(f))).toFixed(1)}H${k + 1.02}V${base}z` : "";
+    }).join("");
+  const isSnow = (f: Fate) => f.ending === "snow";
+  const isSleet = (f: Fate) => f.ending === "sleet";
+  const tall = (f: Fate) => 0.14 + Math.min(1, f.size / 3.6) * 0.72;
+  const sleet = $derived(fates.some((f) => f !== null && isSleet(f)));
+  const snow = $derived(fates.some((f) => f !== null && isSnow(f)));
+  const inside = (i: number) => Math.min(fates.length - 1, Math.max(0, i));
+  /** 日を替えたら、その日のうちで雪のいちばん大きい時刻へ。雪のない日は、同じ時刻へ */
+  function toDay(d: Day) {
+    let best = -1;
+    for (let i = d.from; i < d.from + d.count; i++) {
+      const f = fates[i];
+      if (f && (isSnow(f) || isSleet(f)) && f.size > (fates[best]?.size ?? 0)) {
+        best = i;
+      }
+    }
+    onpick(best >= 0 ? best : inside(Math.min(d.from + d.count - 1, d.from + at(index).hour - at(d.from).hour)));
+  }
   const said = $derived.by(() => {
     const f = fates[index];
     const l = at(index);
@@ -51,6 +92,20 @@
 </script>
 
 <div class="week">
+  <div class="days" role="group" aria-label={t("calendar.days")}>
+    {#each days as d (d.from)}
+      {#if d.count > 5}
+        <button aria-current={d === day ? "date" : undefined} aria-label={d.spoken} onclick={() => toDay(d)}>
+          <small>{d.week}</small>
+          <b>{d.date}</b>
+          <svg viewBox="0 0 {d.count} 20" preserveAspectRatio="none" aria-hidden="true">
+            <path d={heap(d.from, d.from + d.count, 20, isSnow)} />
+            <path d={heap(d.from, d.from + d.count, 20, isSleet)} opacity="0.55" />
+          </svg>
+        </button>
+      {/if}
+    {/each}
+  </div>
   <div class="hour">
     <button aria-label={t("calendar.earlier")} disabled={index <= 0} onclick={() => onpick(index - 1)}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg>
@@ -61,38 +116,30 @@
     </button>
   </div>
   <div class="strip" style:background={sky}>
-    <svg viewBox="0 0 {fates.length} 56" preserveAspectRatio="none" aria-hidden="true">
-      <path d={snow} />
-      <path d={sleet} opacity="0.55" />
+    <svg viewBox="0 0 24 56" preserveAspectRatio="none" aria-hidden="true">
+      <path d={heap(zero, zero + 24, 56, isSnow)} />
+      <path d={heap(zero, zero + 24, 56, isSleet)} opacity="0.55" />
     </svg>
-    {#if Math.abs(now - index) > 3 && now >= 0 && now < fates.length}
-      <i class="now" style:left="{((now + 0.5) / fates.length) * 100}%"></i>
-    {/if}
-    <i class="here" style:left="{((index + 0.5) / fates.length) * 100}%"></i>
+    <i class="here" style:left="{((index - zero + 0.5) / 24) * 100}%"></i>
     <input
       type="range"
       min="0"
-      max={fates.length - 1}
+      max="23"
       step="1"
-      value={index}
+      value={index - zero}
       aria-label={t("calendar.label")}
       aria-valuetext={said.spoken}
-      oninput={(e) => onpick(Number(e.currentTarget.value))}
+      oninput={(e) => onpick(inside(zero + Number(e.currentTarget.value)))}
     />
   </div>
-  <div class="days" aria-hidden="true">
-    {#each days as d (d.i)}
-      {#if fates.length - d.i > 15}
-        <span style:left="{(d.i / fates.length) * 100}%">
-          {t("calendar.day", { day: d.l.day })}
-          <small>{d.l.week}</small>
-        </span>
-      {/if}
+  <div class="ticks" aria-hidden="true">
+    {#each [0, 6, 12, 18] as h (h)}
+      <span style:left="{((h + 0.5) / 24) * 100}%">{hourWord({ hour: h, minute: 0 })}</span>
     {/each}
   </div>
   <p class="key">
     {#if snow || sleet}
-      {t("calendar.key")}
+      {soft(t("calendar.key"))}
       {#if sleet}
         <span class="kinds">
           <span><i></i>{t("calendar.snowKey")}</span>
@@ -100,7 +147,7 @@
         </span>
       {/if}
     {:else}
-      {t("calendar.noSnow")}
+      {soft(t("calendar.noSnow"))}
     {/if}
   </p>
 </div>
@@ -110,7 +157,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin: -8px -10px 10px;
+    margin: 0 -10px 10px;
   }
   .hour p {
     margin: 0;
@@ -181,20 +228,11 @@
     background: var(--panel-ink);
     box-shadow: 0 0 0 2px var(--panel);
   }
-  /* いま。帯の上の小さな三角 */
-  .now {
-    top: -9px;
-    width: 10px;
-    height: 6px;
-    margin-left: -5px;
-    clip-path: polygon(0 0, 100% 0, 50% 100%);
-    background: var(--panel-ink);
-  }
   .key {
-    margin: 14px 0 0;
+    margin: 8px 0 0;
     font-size: 15px;
     line-height: 1.7;
-    word-break: auto-phrase;
+    word-break: keep-all;
   }
   .key .kinds {
     display: flex;
@@ -216,20 +254,53 @@
     opacity: 0.55;
   }
   .days {
-    position: relative;
-    height: 36px;
-    font-size: 15px;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    margin: 0 -6px 14px;
+  }
+  .days button {
+    display: grid;
+    justify-items: center;
+    padding: 8px 3px 6px;
+    border-radius: 10px;
+    line-height: 1.3;
     font-variant-numeric: tabular-nums;
   }
-  .days span {
+  .days button:hover {
+    background: color-mix(in srgb, var(--panel-ink) 7%, transparent);
+  }
+  .days button[aria-current] {
+    color: #0a1826;
+    background: var(--panel-ink);
+  }
+  .days b {
+    font-size: 18px;
+    font-weight: 500;
+  }
+  .days svg {
+    width: 100%;
+    height: 18px;
+    margin-top: 5px;
+    fill: currentColor;
+  }
+  .ticks {
+    position: relative;
+    height: 22px;
+    margin-top: 16px;
+    font-size: 14px;
+    line-height: 22px;
+  }
+  .ticks span {
     position: absolute;
-    top: 19px;
-    line-height: 16px;
     white-space: nowrap;
+    translate: -50% 0;
+  }
+  .ticks span:first-child {
+    translate: -8px 0;
   }
   small {
     font-size: 13px;
-    opacity: 0.8;
   }
   input {
     position: absolute;
@@ -244,10 +315,5 @@
   .strip:has(input:focus-visible) {
     outline: 2px solid var(--panel-ink);
     outline-offset: 9px;
-  }
-  @media (max-width: 480px) {
-    small {
-      display: none;
-    }
   }
 </style>

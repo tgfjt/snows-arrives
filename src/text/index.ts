@@ -22,7 +22,6 @@ export const SLOTS = {
   "falling.remaining": ["duration"],
   "falling.tab": ["height", "heading"],
   "falling.spoken": ["height", "temp", "layer"],
-  "reading.tag": ["height", "temp"],
   "reading.spoken": ["height", "temp"],
   "letter.body.snow": ["birth", "duration"],
   "letter.body.sleet": ["birth", "duration"],
@@ -35,9 +34,7 @@ export const SLOTS = {
   "letter.shape.column": ["temp"],
   "letter.reading": ["height", "temp"],
   "letter.readingLayer": ["height", "temp", "layer"],
-  "letter.nextSnow": ["time"],
   "calendar.value": ["date", "hour", "ending"],
-  "calendar.day": ["day"],
   "box.saved": ["date"],
   "meter.air": ["temp", "humidity"],
   "tools.boxWithCount": ["count"],
@@ -92,6 +89,13 @@ function put(text: string, values: Record<string, string | number> = {}): string
 export function t<K extends TextKey>(key: K, ...[values]: Fill<K>): string {
   return put(one.get(key) ?? key, values);
 }
+
+/**
+ * 文節の切れ目にだけ、改行できる印（幅のない空白）を入れる。CSS の word-break: keep-all と組で使い、
+ * 「上空」のような語の途中で行が折れないようにする
+ */
+export const soft = (text: string): string =>
+  text.replaceAll(/(から|まで|[はがをでにのと])(?=[\p{Script=Han}\d−])/gu, "$1\u200B");
 
 export const lines = (key: LinesKey): Array<string> => many.get(key) ?? [];
 

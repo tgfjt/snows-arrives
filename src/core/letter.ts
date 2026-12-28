@@ -74,7 +74,7 @@ export function stepAt(fate: Fate, h: number): Step | null {
 /** その高さで、結晶が伸びていたか。痩せる層や融ける層なら false */
 export function growsAt(fate: Fate, h: number): boolean {
   const s = stepAt(fate, h);
-  return s !== null && s.r > 0 && s.melt < 1 && s.air.sigma >= 0.02 && s.air.wet <= 0;
+  return s !== null && s.r > 0 && s.melt < 1 && s.air.sigma >= 0.02 && s.air.t <= 0 && s.air.wet <= 0;
 }
 
 /** いま落ちている層をひとことで */
@@ -96,7 +96,8 @@ export function layerLine(fate: Fate, h: number): string {
   if (s.melt > 0 && s.air.wet > 0) {
     return t("falling.layer.melting");
   }
-  return t(`falling.layer.${shapeOf(fate, fate.steps.indexOf(s))}`);
+  // 0℃より暖かい空気では、融けはじめる前でも「伸びている」とは言わない
+  return t(`falling.layer.${s.air.t > 0 ? "still" : shapeOf(fate, fate.steps.indexOf(s))}`);
 }
 
 interface Span {
@@ -150,6 +151,19 @@ export function duration(seconds: number): string {
   return minutes === 0 ? t("measure.hours", { hours }) : t("measure.hoursAndMinutes", { hours, minutes });
 }
 
+/** 結晶の形をいちばん大きく決めた層。枝の目立つ結晶は、角板の層のほうが厚くても枝で言う */
+function shaping(fate: Fate): Span | null {
+  const all = spans(fate).filter((s) => s.weight > 0.12 && s.kind !== "still" && s.kind !== "dry");
+  const branched = all.filter((s) => (s.kind === "fern" || s.kind === "sector") && s.weight > 0.25);
+  const [top] = (branched.length > 0 ? branched : all).toSorted((a, b) => b.weight - a.weight);
+  return top ?? null;
+}
+/** 保存した結晶の一覧に添える、形のひとこと */
+export function shapeWord(fate: Fate): string {
+  const top = shaping(fate);
+  return top && top.kind !== "still" && top.kind !== "dry" ? t(`box.shape.${top.kind}`) : "";
+}
+
 export interface Story {
   /** どうなったか */
   title: string;
@@ -172,8 +186,8 @@ export function story(fate: Fate): Story {
     return { title: t(`letter.title.${fate.ending}`), body };
   }
   // いちばん大きく形を変えた高さを、ひとつだけ言う
-  const [top] = spans(fate).toSorted((a, b) => b.weight - a.weight);
-  if (top && top.weight > 0.12 && top.kind !== "still" && top.kind !== "dry") {
+  const top = shaping(fate);
+  if (top && top.kind !== "still" && top.kind !== "dry") {
     body.push(t(`letter.shape.${top.kind}`, { temp: cold(top.mid.air.t) }));
   }
   if (fate.ending === "snow" && (fate.steps.at(-1)?.melt ?? 0) > 0.02) {

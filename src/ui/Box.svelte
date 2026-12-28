@@ -2,10 +2,11 @@
   import { onMount } from "svelte";
   import { fateOf } from "../core/fate.ts";
   import { unpack } from "../core/code.ts";
+  import { shapeWord } from "../core/letter.ts";
   import { gradient, stripOf } from "../core/strip.ts";
   import { specimens } from "../data/store.ts";
   import type { Specimen } from "../data/store.ts";
-  import { lines, t } from "../text/index.ts";
+  import { lines, soft, t } from "../text/index.ts";
   import { dateWord, local, momentIn } from "./time.ts";
 
   /** 一枚ずつの背景は、その結晶が落ちてきた空の色を上から下まで写したもの */
@@ -14,6 +15,7 @@
     sky: string;
     when: string;
     kept: string;
+    shape: string;
   }
   let tiles = $state.raw<Array<Tile> | null>(null);
   let failed = $state(false);
@@ -29,11 +31,13 @@
       return [];
     }
     const l = local(got.sky.time, got.sky.offset);
+    const fate = fateOf(got.sky);
     return [
       {
         s,
-        sky: gradient(stripOf(got.sky, fateOf(got.sky).top)),
+        sky: gradient(stripOf(got.sky, fate.top)),
         when: momentIn(l, new Date().getFullYear()),
+        shape: shapeWord(fate),
         kept: t("box.saved", { date: keptAt(s.saved) }),
       },
     ];
@@ -72,11 +76,10 @@
           <path d="M0 0V-50M0-20l-9-9M0-20l9-9M0-32l-7-7M0-32l7-7M-5.8-10 0-13.4 5.8-10" transform="rotate({turn})" />
         {/each}
       </svg>
-      <p>
-        {#each lines("box.empty") as l, i (i)}
-          {#if i > 0}<br />{/if}{l}
-        {/each}
-      </p>
+      <div>
+        <h2>{lines("box.empty")[0]}</h2>
+        <p>{soft(lines("box.empty")[1])}</p>
+      </div>
     </div>
   {:else if tiles}
     <p class="lead">{t("box.lead")}</p>
@@ -85,7 +88,9 @@
         <li style:background={c.sky}>
           <a href="{import.meta.env.BASE_URL}#k={c.s.code}">
             <img src={c.s.plate} alt="" width="560" height="560" />
-            <p><b>{c.s.name}</b><span>{c.when}</span><small>{c.kept}</small></p>
+            <p>
+              <b>{c.s.name}</b><span>{c.when}</span>{#if c.shape}<span>{c.shape}</span>{/if}<small>{c.kept}</small>
+            </p>
           </a>
         </li>
       {/each}
@@ -202,11 +207,16 @@
     stroke-linecap: round;
     opacity: 0.6;
   }
+  h2 {
+    margin: 0 0 8px;
+    font-size: 20px;
+    font-weight: 500;
+  }
   .empty p {
     margin: 0;
     font-size: 16px;
     line-height: 1.8;
-    word-break: auto-phrase;
+    word-break: keep-all;
   }
   .few {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
@@ -219,8 +229,8 @@
       padding: 4px 20px 16px;
     }
     ul {
-      padding: 0 12px 24px;
-      gap: 8px;
+      padding: 0 20px 24px;
+      gap: 10px;
       grid-template-columns: 1fr 1fr;
     }
     .few {

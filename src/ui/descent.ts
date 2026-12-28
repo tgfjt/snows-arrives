@@ -98,5 +98,5 @@ export class Descent {
   }
 }
 
-/** 手を離しているあいだに落ちる速さ px/s。実際の雪の 5 倍で、目盛りが動いて見えるいちばん遅いくらい */
-export const restSpeed = (perMetre: number): number => 5 * FALL * perMetre;
+/** 手を離しているあいだに落ちる速さ px/s。実際の雪の 8 倍で、目盛りが動いて見えるいちばん遅いくらい */
+export const restSpeed = (perMetre: number): number => 8 * FALL * perMetre;
