@@ -10,7 +10,7 @@
 
 ## 公開のしかた
 
-`claude/project-thread-gi76da` ブランチに push すると、GitHub Actions がテストとビルドを行い、GitHub Pages に公開します。設定は `.github/workflows/pages.yml` にあります。公開先は https://tgfjt.github.io/snows-arrives/ です。
+GitHub の「Actions」で「GitHub Pages に公開する」を実行すると、テストとビルドのあとに公開されます。設定は `.github/workflows/pages.yml` にあります。公開先は https://tgfjt.github.io/snows-arrives/ です。
 
 ドメインの直下以外に置くときは、`SITE_BASE=/snows-arrives/ pnpm run build` のように、置く場所を指定してビルドします。
 

@@ -1,8 +1,7 @@
 name: GitHub Pages に公開する
 
+# push しただけでは公開しない。公開するときに、人か Claude が動かす
 on:
-  push:
-    branches: ["claude/project-thread-gi76da"]
   workflow_dispatch:
 
 permissions:
