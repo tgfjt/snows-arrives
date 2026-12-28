@@ -98,7 +98,10 @@ export function layerLine(fate: Fate, h: number): string {
     return t("falling.layer.melting");
   }
   // 0℃より暖かい空気では、融けはじめる前でも「伸びている」とは言わない
-  return t(`falling.layer.${s.air.t > 0 ? "still" : shapeOf(fate, fate.steps.indexOf(s))}`);
+  const kind = s.air.t > 0 ? "still" : shapeOf(fate, fate.steps.indexOf(s));
+  // 枝が見えるほど育つまでは、まだ六角の板
+  const early = (kind === "fern" || kind === "sector") && s.r < fate.size * 0.2;
+  return t(`falling.layer.${early ? "plate" : kind}`);
 }
 
 interface Span {

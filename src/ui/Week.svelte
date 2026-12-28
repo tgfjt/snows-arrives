@@ -61,16 +61,10 @@
   const snow = $derived(fates.some((f) => f !== null && isSnow(f)));
   const lost = $derived(fates.some((f) => f !== null && isLost(f)));
   const inside = (i: number) => Math.min(fates.length - 1, Math.max(0, i));
-  /** 日を替えたら、その日のうちで雪のいちばん大きい時刻へ。雪のない日は、同じ時刻へ */
+  /** 日を替えても、時刻は変えない */
   function toDay(d: Day) {
-    let best = -1;
-    for (let i = d.from; i < d.from + d.count; i++) {
-      const f = fates[i];
-      if (f && (isSnow(f) || isSleet(f)) && f.size > (fates[best]?.size ?? 0)) {
-        best = i;
-      }
-    }
-    onpick(best >= 0 ? best : inside(Math.min(d.from + d.count - 1, d.from + at(index).hour - at(d.from).hour)));
+    const same = d.from + at(index).hour - at(d.from).hour;
+    onpick(inside(Math.max(d.from, Math.min(d.from + d.count - 1, same))));
   }
   const said = $derived.by(() => {
     const f = fates[index];
@@ -102,7 +96,7 @@
           <b>{d.date}</b>
           <svg viewBox="0 0 {d.count} 20" preserveAspectRatio="none" aria-hidden="true">
             <path d={heap(d.from, d.from + d.count, 20, isSnow)} />
-            <path d={heap(d.from, d.from + d.count, 20, isSleet)} opacity="0.6" />
+            <path d={heap(d.from, d.from + d.count, 20, isSleet)} class="wet" />
             <path d={heap(d.from, d.from + d.count, 20, isLost)} opacity="0.28" />
           </svg>
         </button>
@@ -121,7 +115,7 @@
   <div class="strip" style:background={sky}>
     <svg viewBox="0 0 24 56" preserveAspectRatio="none" aria-hidden="true">
       <path d={heap(zero, zero + 24, 56, isSnow)} />
-      <path d={heap(zero, zero + 24, 56, isSleet)} opacity="0.6" />
+      <path d={heap(zero, zero + 24, 56, isSleet)} class="wet" />
       <path d={heap(zero, zero + 24, 56, isLost)} opacity="0.28" />
     </svg>
     <i class="here" style:left="{((index - zero + 0.5) / 24) * 100}%"></i>
@@ -260,7 +254,10 @@
     background: #fff;
   }
   .key .wet {
-    opacity: 0.6;
+    background: #7fb4ea;
+  }
+  path.wet {
+    fill: #7fb4ea;
   }
   .key .lost {
     opacity: 0.28;
@@ -299,7 +296,7 @@
   .ticks {
     position: relative;
     height: 22px;
-    margin-top: 16px;
+    margin-top: 23px;
     font-size: 14px;
     line-height: 22px;
   }

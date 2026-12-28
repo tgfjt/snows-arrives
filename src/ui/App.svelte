@@ -257,8 +257,8 @@
       ? t("reading.spoken", values)
       : t("falling.spoken", { ...values, layer: layerLine(fate, shownHeight) });
   });
-  /** 結晶の形のまま地上に着くか */
-  const whole = $derived(fate?.ending === "snow");
+  /** 消えも雨粒にもならずに地上に着くか */
+  const whole = $derived(fate?.ending === "snow" || fate?.ending === "sleet");
   const readable = $derived(fate !== null && fate.ending !== "none" && grown && (whole || peak || landed < 0.3));
   /** 着いたあとに触れて読む高さの説明。触れていなければ、読みかた */
   const readWords = $derived.by(() => {
@@ -295,6 +295,8 @@
   let landedCells = 3;
   let rest = { x: 0, y: 0, r: 1 };
   /** 着いた時刻。跳ねと粉雪はここから数える */
+  /** 融けかけて着く結晶の、融けた度合い。枝の形は残り、角だけが取れる */
+  const WET = 0.2;
   let landAt = 0;
   /** 結晶が消えた時刻。光の粒はここから数える */
   let vanished = -9e9;
@@ -434,14 +436,15 @@
       if (lost()) {
         // 消えたか融けた結晶は、いちばん大きかったときの姿をもう一度見せる
         cells += (fullCells * 1.01 - cells) * (land > 0.16 ? 1 : 0);
+        radius *= 1 - 0.22 * (1 - peakGlow) * (land > 0.16 ? 1 : 0);
         melt = peak ? 0 : melt;
       } else {
         // 触れて読むあいだは、あとで痩せて消えた枝まで収まるように引く
         // みぞれは、角の取れたぬれた姿で着く
         const wet = fate.ending === "sleet";
-        melt = wet ? Math.max(melt, 0.6 * land) : melt;
+        melt = wet ? melt + (WET - melt) * land : melt;
         const whole = landedCells + (fullCells - landedCells) * readGlow;
-        cells += (whole * (wet ? 0.83 : 1.01) - cells) * land;
+        cells += (whole * 1.01 - cells) * land;
       }
     }
     const cx0 = beside ? W * 0.66 : W * 0.5;
@@ -541,7 +544,9 @@
     const push = choosing && (sheet || W > 900) ? 1 : 0;
     peakGlow += ((peak ? 1 : 0) - peakGlow) * (1 - Math.exp(-dt / (still ? 0.001 : 0.6)));
     aside += (push - aside) * (1 - Math.exp(-dt / (still ? 0.001 : 0.16)));
-    alive += ((grid || empty ? 1 : 0) - alive) * (1 - Math.exp(-dt / (still ? 0.001 : 0.18)));
+    // 着いた姿から見せるときは、育ちきるまで待つ。途中の小さな結晶を見せない
+    const there0 = empty || (grid !== null && (grown || v.land < 0.5));
+    alive += ((there0 ? 1 : 0) - alive) * (1 - Math.exp(-dt / (still ? 0.001 : 0.18)));
     light = [light[0] + (light2[0] - light[0]) * dt * 5, light[1] + (light2[1] - light[1]) * dt * 5];
 
     altitude = fate ? Math.round(fate.top - v.u * span) : 0;
@@ -727,7 +732,7 @@
       spark: still ? 0 : (performance.now() - vanished) / 1900,
       ground: snowy ? crest() + run - fall.pos : 9e4,
       sun: [W * 0.76, H * 0.27, empty ? smooth(-7, 2, sun) * clear : 0],
-      hill: empty ? 1.45 : reach < 1 ? 1.3 * smooth(0.1, 1, v.land) : smooth(0.62, 1, v.u),
+      hill: empty ? 2.05 : reach < 1 ? 1.62 * smooth(0.1, 1, v.land) : smooth(0.62, 1, v.u),
       puff: still || !snowy ? 0 : (performance.now() - landAt) / 1700,
       text: words(),
       alive:
@@ -1308,6 +1313,7 @@
   }
   const plateOf = (size: number, spin?: number): HTMLCanvasElement => {
     const f = {
+      melt: fate?.ending === "sleet" ? WET : 0,
       cells: lost() ? fullCells : landedCells,
       now: lost() ? lastWhole() : 1,
       steps: span / 250,
@@ -1887,7 +1893,7 @@
             {#if nextAny >= 0}
               <button onclick={() => jump(nextAny)}>
                 <b>{t("letter.nextSnow")}</b>{@render go()}
-                <span>{nextTime}</span>
+                <span>{t("letter.nextFrom", { time: nextTime })}</span>
               </button>
             {/if}
             {#if empty || nextAny < 0}

@@ -183,6 +183,10 @@
     line-height: 1.6;
     font-variant-numeric: tabular-nums;
   }
+  li small,
+  li span {
+    font-weight: 500;
+  }
   li small {
     font-size: 14px;
     opacity: 0.85;

@@ -63,7 +63,7 @@ export interface Stage {
   readonly busy: boolean;
   draw(f: Frame): void;
   /** 背景のない結晶だけの絵 */
-  plate(f: Pick<Frame, "cells" | "now" | "steps">, size: number, spin?: number): HTMLCanvasElement;
+  plate(f: Pick<Frame, "cells" | "now" | "steps" | "melt">, size: number, spin?: number): HTMLCanvasElement;
   /** 紙に刷るための線の絵 */
   rings(f: Pick<Frame, "cells" | "now" | "steps">, size: number): HTMLCanvasElement;
   destroy(): void;
@@ -376,7 +376,6 @@ export function makeStage(canvas: HTMLCanvasElement): Stage | null {
         sway: 0,
         read: 1,
         reading: 0,
-        melt: 0,
         alive: 1,
         light: [-0.5, 0.75],
       };

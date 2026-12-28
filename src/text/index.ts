@@ -33,6 +33,7 @@ export const SLOTS = {
   "letter.shape.tip": ["temp"],
   "letter.shape.column": ["temp"],
   "letter.reading": ["height", "temp"],
+  "letter.nextFrom": ["time"],
   "letter.readingLayer": ["height", "temp", "layer"],
   "calendar.value": ["date", "hour", "ending"],
   "box.saved": ["date"],

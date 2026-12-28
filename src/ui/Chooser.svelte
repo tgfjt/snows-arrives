@@ -346,6 +346,7 @@
   .note,
   .source {
     margin: 0;
+    font-weight: 500;
     font-size: 15px;
     line-height: 1.7;
   }
@@ -400,8 +401,9 @@
     }
     /* 探しているあいだは上まで広げ、キーボードが出ても結果が見えるようにする */
     dialog:has(.tall) {
-      height: 94svh;
-      max-height: 94svh;
+      height: 100svh;
+      max-height: 100svh;
+      border-radius: 0;
     }
     .sheet {
       padding: 0 20px max(24px, env(safe-area-inset-bottom));
