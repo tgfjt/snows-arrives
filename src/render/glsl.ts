@@ -240,6 +240,8 @@ void main(){
       vec2 out1=-vec2(gx.r-mx.r,gy.r-my.r)/(2.*e);float steep=length(out1);vec2 n=out1/max(steep,1e-4);
       float edge=(g.r-.46)/max(steep,.02);          /* 縁のすぐ内側の、細かい距離 px */
       vec2 dg=vec2(gx.g-mx.g,gy.g-my.g);float gg=max(length(dg),1e-5);vec2 dn=-dg/gg;
+      /* 縁から少し入ると濃さは変わらなくなり、濃さから求めた向きは定まらない。そこでは深さから求めた向きを使う */
+      n=mix(dn,n,ramp(.012,.06,steep));n/=max(length(n),1e-4);
       float keep=1.-ramp(.10,.55,uWorn);float smoothed=ramp(.03,.4,uWorn);
       vec2 q=turn(d)/uHalf;
       float t=g.b/ice;
@@ -298,7 +300,8 @@ void main(){
           c=mix(c,b1,on1*ramp(1.+.7/r1,1.-.7/r1,l1));}}
       /* 段差。板の縁は、光の側で明るく、反対側で暗い */
       vec2 o1=vec2(n.x,n.y);
-      float lum=uPlate>.5?.12:dot(col,vec3(.21,.72,.07));float bright=ramp(.22,.55,lum);
+      /* 後ろを通る雪の粒で縁の線の明暗が入れかわらないように、空の明るさで決める */
+      float lum=uPlate>.5?.12:dot(uLand>.01?col:sky(px,0.),vec3(.21,.72,.07));float bright=ramp(.22,.55,lum);
       float s=dot(o1,L);float side=ramp(-.35,.55,s);
       float part=.55+.45*ramp(.3,.7,ns(q*2.6+uSeed));
       /* 縁の斜面。幅があり、光の側は遠くの明るい空を、反対側は暗い空を映す */
