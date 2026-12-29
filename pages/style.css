@@ -272,6 +272,9 @@ h1 {
   align-items: center;
   margin-top: 10px;
 }
+.both .hold {
+  margin-left: auto;
+}
 .both + .row {
   margin-top: 10px;
 }
@@ -530,6 +533,14 @@ h1 {
   .main {
     font-size: 15px;
   }
+  /* 保存した数が 3 桁でも、リンクとボタンを 1 行に収める */
+  .both {
+    gap: 0 8px;
+  }
+  .both .hold {
+    gap: 7px;
+    padding: 0 12px;
+  }
 }
 /* 広い画面では、操作を左の下に集める */
 @media (min-width: 600px) {
@@ -551,6 +562,12 @@ h1 {
   .time {
     min-height: 40px;
   }
+  /* 高さが足りないので、場所と日時を 1 行に並べる */
+  .sky > header {
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    column-gap: 20px;
+  }
   .end .main,
   .two button {
     min-height: 44px;
@@ -558,6 +575,96 @@ h1 {
   }
   .end .main,
   .two {
+    margin-top: 8px;
+  }
+}
+/* さらに低いときは、文の幅を広げて行を減らす */
+@media (max-height: 380px) and (min-width: 540px) {
+  .low,
+  .end {
+    width: min(400px, 50vw);
+  }
+  .end h2 {
+    font-size: 20px;
+  }
+  .end .why {
+    margin-top: 0;
+    font-size: 15px;
+  }
+}
+@media (max-height: 340px) {
+  .low,
+  .end {
+    bottom: 4px;
+    width: min(400px, 54vw);
+  }
+  .say {
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .facts {
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .number b {
+    font-size: 34px;
+  }
+  .end h2 {
+    font-size: 16px;
+    line-height: 1.45;
+  }
+  .two,
+  .end .main,
+  .two + .main {
+    margin-top: 6px;
+  }
+  .end .why {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .both,
+  .both + .row {
+    margin-top: 2px;
+  }
+}
+@media (max-width: 299px) {
+  .number b {
+    font-size: 30px;
+  }
+  .number span:last-child {
+    font-size: 15px;
+  }
+  .hold {
+    padding: 0 14px;
+  }
+}
+/* 小さな画面をさらに拡大したとき */
+@media (max-height: 480px) and (max-width: 359px) {
+  .low {
+    bottom: 12px;
+  }
+  .end {
+    bottom: 4px;
+  }
+  .both,
+  .both + .row {
+    margin-top: 2px;
+  }
+  .end h2 {
+    font-size: 19px;
+  }
+  .end .why {
+    margin-top: 0;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .two button,
+  .end .main {
+    min-height: 44px;
+  }
+  .two,
+  .end .main,
+  .two + .main {
     margin-top: 8px;
   }
 }

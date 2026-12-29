@@ -231,7 +231,7 @@
   .few {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
   }
-  @media (max-height: 480px) {
+  @media (max-height: 480px) and (min-width: 480px) {
     .few {
       grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
     }

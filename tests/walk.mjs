@@ -5,6 +5,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { chromium } from "playwright";
 import { NOW, START, mockSky } from "./fixture.mjs";
+import { faults as overlaps, measure } from "./overlap.mjs";
 import { serve } from "./serve.mjs";
 import { BASE } from "../scripts/base.ts";
 import ja from "../src/text/ja.json" with { type: "json" };
@@ -612,6 +613,67 @@ const walks = {
       await q.locator(".toast").waitFor();
       eq(await crowded(q, [".toast", ...HEAD, ".low .bar", ".low > .say"]), [], `${w}x${h} 開いた直後`);
       await q.close();
+    }
+  },
+  /** 保存した件数で「保存した結晶」の幅が変わっても、字とボタンと結晶が重ならないこと */
+  async 保存の件数と重なり(t) {
+    const sizes = [
+      [320, 568],
+      [360, 640],
+      [375, 667],
+      [393, 852],
+      [667, 375],
+      [844, 390],
+      [1280, 800],
+      // 320x568 と 844x390 を 1.25 倍に拡大したとき
+      [256, 454],
+      [675, 312],
+    ];
+    for (const [sky, hour] of [
+      ["nagaoka", 120],
+      ["nagaoka", 130],
+    ]) {
+      for (const n of [0, 1, 12]) {
+        const p = await t.open({
+          sky,
+          hour,
+          init: `{
+            const all = IDBObjectStore.prototype.getAll;
+            const { get } = Object.getOwnPropertyDescriptor(IDBRequest.prototype, "result");
+            IDBObjectStore.prototype.getAll = function (...a) {
+              const r = all.apply(this, a);
+              const more = Array.from({ length: ${n} }, (_, i) => ({ id: "x" + i, code: "x", name: "", plate: "", size: 1, saved: i }));
+              if (this.name === "specimens") Object.defineProperty(r, "result", { get: () => [...get.call(r), ...more] });
+              return r;
+            };
+            IDBObjectStore.prototype.put = () => { throw new Error("no"); };
+            AudioContext.prototype.resume = () => Promise.reject(new Error("no"));
+            window.AudioContext = class { constructor() { throw new Error("no"); } };
+          }`,
+        });
+        for (const [w, h] of sizes) {
+          await p.setViewportSize({ width: w, height: h });
+          await p.waitForTimeout(250);
+          const look = async (what, end, big = true) => {
+            for (const f of overlaps(await measure(p), end, big)) t.fail(`${w}x${h} 保存${n} ${what}: ${f}`);
+          };
+          for (const f of [0.3, 0.5, 0.7, 0.9]) {
+            await steps.at(p, f, 150);
+            await look("止めた", false, f > 0.35);
+          }
+          await p.locator(".sound").click();
+          await p.locator(".toast").waitFor();
+          await p.waitForTimeout(450);
+          await look("止めて通知", false);
+          await steps.at(p, 2, 350);
+          await p.locator(".end .two").waitFor();
+          await look("結末", true);
+          await p.locator(".two button").first().click();
+          await p.waitForTimeout(450);
+          await look("結末の通知", true);
+        }
+        await p.close();
+      }
     }
   },
   async 場所を選ぶ(t) {

@@ -25,6 +25,7 @@
   import type { Bell } from "../sound/bell.ts";
   import { scoreOf } from "../sound/score.ts";
   import Chooser from "./Chooser.svelte";
+  import { falling, isWide, resting } from "./spot.ts";
   import Toast from "./Toast.svelte";
   import type { Note } from "./Toast.svelte";
   import { Descent, pace, pixelsPerMetre, restSpeed } from "./descent.ts";
@@ -151,7 +152,7 @@
   let still = $state(false);
 
   /** 背の低い横長の画面では、文を左に、結晶を右に置く */
-  const wide = $derived(W > H * 1.15);
+  const wide = $derived(isWide(W, H));
   const span = $derived(fate ? fate.top - ground : 1);
   const lost = $derived(fate?.ending === "rain" || fate?.ending === "gone");
   const whole = $derived(fate?.ending === "snow" || fate?.ending === "sleet");
@@ -237,6 +238,8 @@
   let rest = { x: 196, y: 300, r: 140, ground: 180 };
   /** 字のある所の、上の縁 */
   let textTop = { low: 0, end: 0 };
+  /** 落ちているあいだの結晶が避ける字。low は、止めて文が増えたときに、結晶が急に跳ばないようにならした値 */
+  let words = { from: 90, low: 9e4, right: 0 };
   let landAt = 0;
   let raf = 0;
   let last = 0;
@@ -294,21 +297,14 @@
   function settle() {
     const low = document.querySelector(".low")?.getBoundingClientRect();
     textTop = { low: low ? low.top - 14 : H, end: H };
+    const from = document.querySelector(".sky > header")?.getBoundingClientRect().bottom ?? 90;
+    words = { ...words, from, right: low?.right ?? words.right };
     if (!block) {
       return;
     }
     const area = block.getBoundingClientRect();
     textTop.end = area.top - 14;
-    const from = document.querySelector(".sky > header")?.getBoundingClientRect().bottom ?? 90;
-    if (wide) {
-      const r = Math.min((W - area.right) * 0.42, H * 0.46);
-      rest = { x: (area.right + W) / 2, y: H * 0.62, r, ground: H * 0.62 - r * 0.78 };
-      return;
-    }
-    const room = area.top - 14 - from;
-    const r = Math.max(56, Math.min(W * 0.4, room * 0.62));
-    const y = area.top - 14 - Math.max(r * 0.6, room * 0.42);
-    rest = { x: W / 2, y, r, ground: Math.max(from + 8, y - r * 0.95) };
+    rest = resting(W, H, from, area);
   }
 
   /** 高さ h まで落ちたときの、結晶のいちばん大きかった半径（格子の目の数） */
@@ -332,9 +328,7 @@
   function view(): View {
     const land = zoneAt(fall.pos);
     const u = empty ? 1 : (fallPx ? Math.min(1, Math.max(0, fall.pos / fallPx)) : 0) * reach;
-    const x = wide ? W * 0.62 : W / 2;
-    const y = wide ? H * 0.48 : H * 0.4;
-    const most = wide ? H * 0.38 : Math.min(W * 0.4, H * 0.27);
+    const { x, y, r: most } = falling(W, H, words);
     const height = fate ? fate.top - u * span : 0;
     const v: View = {
       u,
@@ -472,6 +466,12 @@
       zoneAt(scrollY + carry),
       quiet ? 0 : restSpeed(perMetre),
     );
+    // 着く途中は下の字がないので、直前の場所のままにする
+    const roof = landed > 0.02 ? words.low : textTop.low;
+    words.low =
+      Math.abs(roof - words.low) < 0.5 || still || words.low > H
+        ? roof
+        : words.low + (roof - words.low) * (1 - Math.exp(-dt / 0.12));
     const v = view();
     const there = grid !== null && (grown || v.land < 0.5);
     alive += ((there ? 1 : 0) - alive) * (1 - Math.exp(-dt / (still ? 0.001 : 0.18)));
@@ -496,7 +496,8 @@
       Math.abs(fall.pos - scrollY - carry) < 0.01 &&
       now - landAt > 2000 &&
       (alive > 0.995 || !there) &&
-      shownLook === look;
+      shownLook === look &&
+      words.low === roof;
     const moving = glide || auto || (!quiet && !empty) || (empty && !still);
     if (moving || !settled || phase === "asking") {
       raf = requestAnimationFrame(frame);
@@ -686,8 +687,11 @@
     }
   });
   $effect(() => {
-    void [said, W, H, block, wide, paused, told, next, goal, kept, phase];
-    void tick().then(settle);
+    void [said, W, H, block, wide, paused, told, toast, box.length, moment, next, goal, kept, phase];
+    void tick().then(() => {
+      settle();
+      wake();
+    });
     void document.fonts.ready.then(() => {
       settle();
       wake();
