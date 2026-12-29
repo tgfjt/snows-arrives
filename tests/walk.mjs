@@ -5,7 +5,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { chromium } from "playwright";
 import { NOW, START, mockSky } from "./fixture.mjs";
-import { faults as overlaps, measure } from "./overlap.mjs";
+import { faults as overlaps, measure, torn } from "./overlap.mjs";
 import { serve } from "./serve.mjs";
 import { BASE } from "../scripts/base.ts";
 import ja from "../src/text/ja.json" with { type: "json" };
@@ -675,6 +675,44 @@ const walks = {
         await p.close();
       }
     }
+  },
+  /** 保存した日時が 2 けたどうしのとき、一覧の文が語の途中で折れないこと */
+  async 語の途中の改行(t) {
+    const widths = [320, 360, 375, 393, 412, 430];
+    const p = await t.open({ sky: "nagaoka", hour: 122.15 });
+    const look = async (what) => {
+      for (const w of widths) {
+        await p.setViewportSize({ width: w, height: 700 });
+        await p.waitForTimeout(150);
+        for (const s of await torn(p)) t.fail(`${what} 幅${w}: ${s}`);
+      }
+    };
+    for (const f of [0.2, 0.5, 0.8]) {
+      await steps.at(p, f, 200);
+      await look("止めた");
+    }
+    await steps.rest(p);
+    await look("結末");
+    await p.locator(".two button").first().click();
+    await p.getByRole("link", { name: boxWith("1") }).waitFor();
+    // 2 列に並ぶ数にする
+    await p.evaluate(
+      () =>
+        new Promise((done) => {
+          indexedDB.open("snows-arrives").onsuccess = ({ target }) => {
+            const all = target.result.transaction("specimens", "readwrite").objectStore("specimens");
+            all.getAll().onsuccess = (e) => {
+              for (const id of ["a", "b", "c"]) all.put({ ...e.target.result[0], id });
+              setTimeout(done, 200);
+            };
+          };
+        }),
+    );
+    await p.goto(`${base}box`);
+    await p.locator("li a").nth(3).waitFor();
+    ok(/\d\d時\d\d分/.test(await p.locator("li small").first().innerText()), "時刻が 2 けたでない");
+    await look("一覧");
+    await t.shot(p, "box-torn");
   },
   async 場所を選ぶ(t) {
     const p = await t.open({});

@@ -11,7 +11,7 @@
 - [Letters from the Sky](https://uaf.edu/news/archives/news-archives-2010-2021/animated-snowflakes-tell-the-story-of-creation.php) は、結晶の一生を描いた映像です。
 - [Windy のコミュニティの記事](https://community.windy.com/topic/43315/winter-weather-from-water-vapour-to-a-unique-snowflake) は、気温と結晶の形の関係を説明しています。
 
-「頭上の雪」は、選んだ場所と時刻の気象予報から結晶の形を計算します。結晶に触れると、その部分が育った高度と気温が分かります。
+「頭上の雪」は、選んだ場所と時刻の気象予報から結晶の形を計算します。上空から地上に届くまでを、1 つの結晶を追って見られます。
 
 ## 比べた案
 

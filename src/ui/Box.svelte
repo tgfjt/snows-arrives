@@ -92,7 +92,9 @@
           <a href="{import.meta.env.BASE_URL}#k={c.s.code}">
             <img src={c.s.plate} alt="" width="560" height="560" />
             <p>
-              <b>{c.s.name}</b><span>{c.when}</span>{#if c.shape}<span>{c.shape}</span>{/if}<span>{c.size}</span><small>
+              <b>{c.s.name}</b><span>{c.when}</span>{#if c.shape}<span>{soft(c.shape)}</span>{/if}<span>
+                {c.size}
+              </span><small>
                 {c.kept}
               </small>
             </p>
@@ -188,6 +190,8 @@
     font-size: 14px;
     line-height: 1.6;
     font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
   li small,
   li span {

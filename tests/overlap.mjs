@@ -77,3 +77,33 @@ export const faults = (m, end, big) => {
     }
   return f;
 };
+
+/** 語の途中で行が折れている所。句読点、空白、助詞のあとで折れるのはよい */
+export const torn = (p, root = "body") =>
+  p.evaluate((root) => {
+    const out = new Set();
+    const walk = document.createTreeWalker(document.querySelector(root), NodeFilter.SHOW_TEXT);
+    const g = document.createRange();
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const e = n.parentElement;
+      if (!n.data.trim() || e.closest("script, style, .sr, label.sr")) continue;
+      if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      let before = null;
+      for (let i = 0; i < n.data.length; i++) {
+        g.setStart(n, i);
+        g.setEnd(n, i + 1);
+        const r = g.getBoundingClientRect();
+        if (!r.width) continue;
+        if (before && r.top > before.top + 4) {
+          const [a, b] = [n.data.slice(0, i), n.data.slice(i)];
+          const good =
+            /[\s、。」）・\u200B]$/.test(a) ||
+            /^[\s（「]/.test(b) ||
+            (/([はがをでにとのへも]|から|まで)$/.test(a) && /^[\p{Script=Han}\p{Script=Katakana}\d−]/u.test(b));
+          if (!good) out.add(`「${a.slice(-8)}／${b.slice(0, 8)}」`);
+        }
+        before = r;
+      }
+    }
+    return [...out];
+  }, root);
