@@ -494,7 +494,7 @@ const walks = {
     eq(await steps.text(q, ".status"), ja.status.received, "共有された結晶だと伝えていない");
     await t.shot(q, "received");
     const broken = await t.open({ url: url.slice(0, -6), raw: true });
-    await broken.getByText(ja.notice.brokenLinkAtOpen).waitFor();
+    await broken.locator(".toast", { hasText: ja.notice.brokenLinkAtOpen }).waitFor();
   },
   async いまいる場所へ戻る(t) {
     const from = await t.open({ sky: "nagaoka", hour: 120, permissions: ["clipboard-read", "clipboard-write"] });
@@ -517,7 +517,7 @@ const walks = {
     const q = await t.open({ url });
     await steps.at(q, 2);
     await q.getByRole("button", { name: ja.letter.home }).click();
-    await q.getByText(ja.places.locateDenied).waitFor();
+    await q.locator(".toast", { hasText: ja.places.locateDenied }).waitFor();
     await steps.ready(q);
     const where = await steps.text(q, ".where");
     ok(where.includes("東京"), `推定の街へ行かない ${where}`);
@@ -538,6 +538,81 @@ const walks = {
     await t.shot(p, "no-clipboard");
     await p.locator(".toast button").click();
     eq(await p.locator(".toast").count(), 0, "閉じない");
+  },
+  /** アプリが動き始める前の一枚と、動き始めた後の空の色が、どの時刻でも同じ系統であること */
+  async 最初の一枚(t) {
+    for (const [hour, lo, hi, what] of [
+      [3, 200, 255, "昼"],
+      [7.4, 200, 255, "夕方"],
+      [8, 90, 130, "日が沈んだ後"],
+      [15, 0, 90, "夜"],
+      [22, 200, 255, "朝"],
+    ]) {
+      const p = await t.open({ hour, raw: true, url: "about:blank" });
+      // 部品が届かず、HTML だけが表示されたところ
+      await p.route(/assets\/.*\.js/, () => undefined);
+      await p.goto(base, { waitUntil: "commit" });
+      await p.locator(".say").waitFor();
+      const v = await p.evaluate(() => {
+        const sky = getComputedStyle(document.querySelector(".sky"), "::before").backgroundImage;
+        return Math.max(...(/rgb\((\d+), (\d+), (\d+)\) 42%/.exec(sky) ?? [0, -1]).slice(1).map(Number));
+      });
+      ok(v >= lo && v <= hi, `${what}の最初の色が合わない ${v}`);
+      for (const s of await faint(p, [".where span", ".say"])) t.fail(`${what}: ${s}`);
+      await t.shot(p, `first-${hour}`);
+      await p.close();
+    }
+  },
+  /** 通知が、ボタンにも高度にも結晶にも重ならず、語の途中で折れないこと */
+  async 通知の位置(t) {
+    for (const [w, h] of [
+      [320, 568],
+      [393, 852],
+      [844, 390],
+      [1280, 800],
+    ]) {
+      const p = await t.open({
+        w,
+        h,
+        sky: "nagaoka",
+        init: () => {
+          IDBObjectStore.prototype.put = () => {
+            throw new Error("no");
+          };
+          Object.defineProperty(navigator, "clipboard", {
+            value: { writeText: () => Promise.reject(new Error("no")) },
+          });
+          document.execCommand = () => false;
+          AudioContext.prototype.resume = () => Promise.reject(new Error("no"));
+        },
+      });
+      const look = async (what) => {
+        await p.locator(".toast").waitFor();
+        await p.waitForTimeout(450);
+        await t.shot(p, `notice-${w}x${h}-${what}`);
+        for (const s of await crowded(p, [".toast", ...HEAD, ".hold", ".number", ".two button", ".main", ".more a"]))
+          t.fail(`${w}x${h} ${what}: ${s}`);
+        const torn = await p.evaluate(() =>
+          [...document.querySelectorAll(".toast p > span, .toast label > span > span")].some(
+            (e) => e.getBoundingClientRect().height > 30,
+          ),
+        );
+        ok(!torn, `${w}x${h} ${what}: 文が途中で折れる`);
+      };
+      await steps.rest(p);
+      await p.getByRole("button", { name: ja.tools.keep }).click();
+      await look("結末");
+      // 結晶は、文のある所より上にいる
+      await p.getByRole("button", { name: ja.tools.send }).click();
+      await p.locator(".toast input").waitFor();
+      await look("リンク");
+      await p.locator(".toast button").click();
+      await p.close();
+      const q = await t.open({ w, h, sky: "nagaoka", url: `${base}#s=broken`, raw: true });
+      await q.locator(".toast").waitFor();
+      eq(await crowded(q, [".toast", ...HEAD, ".low .bar", ".low > .say"]), [], `${w}x${h} 開いた直後`);
+      await q.close();
+    }
   },
   async 場所を選ぶ(t) {
     const p = await t.open({});

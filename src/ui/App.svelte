@@ -183,8 +183,12 @@
       : sunAltitude(clock || 1_798_239_600, place?.lat ?? 36, place?.lon ?? 138),
   );
   const look = $derived(lookAt(sun));
+  /** 開いたとき、最初の描画の前に決めた日の高さ。描いた空がすっかり覆うまで、この色を下に見せておく */
+  let firstSun = $state<number | null>(null);
+  const veil = $derived(backdrop(firstSun === null || noGl ? look : lookAt(firstSun)));
   /** 下に置く字が濃いか。雨にぬれた地面は昼でも暗いので、淡い字にする */
   const darkInk = $derived(inkIsDark(sun) && !(fate?.ending === "rain" && landed > 0.5) && !empty);
+  const ink = $derived(painted || noGl || firstSun === null ? darkInk : inkIsDark(firstSun));
   const here = $derived(sky ? airAt(sky.levels, altitude) : null);
   const kept = $derived(saved !== undefined);
   const lineAt = (h: number): string =>
@@ -765,6 +769,9 @@
   function start(ended = false) {
     planted = "";
     paused = false;
+    if (toast?.link) {
+      toast = null;
+    }
     clock = Date.now() / 1000;
     jumpTo(0);
     if (ended || empty) {
@@ -845,8 +852,16 @@
       again = false;
       const hour = back ? back.hour - got.week.start : -1;
       const known = back !== null && hour >= 0 && hour < got.week.hours.length;
-      index = known ? hour : firstSnow();
+      const from = firstSnow();
+      index = known ? hour : from;
       phase = "ready";
+      try {
+        // 次に開いたとき、最初の一枚から同じ空の色を見せるための控え
+        const { lat, lon } = p;
+        localStorage.setItem("opened", JSON.stringify({ lat, lon, time: (got.week.start + from) * 3600 }));
+      } catch {
+        // 控えられなければ、いまの空の色から始まる
+      }
       start();
       if (back && known && back.u > 0) {
         await tick();
@@ -980,7 +995,7 @@
   // ---- 残す・送る ----
   function say(text: string) {
     clearTimeout(toastTimer);
-    toast = { text };
+    toast = { text, at: Date.now() };
     toastTimer = setTimeout(() => (toast = null), 4200);
   }
   function plateOf(size: number): HTMLCanvasElement {
@@ -1100,7 +1115,7 @@
       copiedTimer = setTimeout(() => (copied = false), 4000);
     } catch {
       clearTimeout(toastTimer);
-      toast = { text: t("notice.copyByHand"), link: url };
+      toast = { text: t("notice.copyByHand"), link: url, at: Date.now() };
     }
   }
   /** 新しいコピーの仕組みが許されていないとき */
@@ -1140,6 +1155,8 @@
   onMount(() => {
     history.scrollRestoration = "manual";
     clock = Date.now() / 1000;
+    const { sun: early } = document.documentElement.dataset;
+    firstSun = early ? Number(early) : null;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
     const adapt = () => {
       still = reduce.matches;
@@ -1333,8 +1350,13 @@
   }}
 />
 
-<main class={{ sky: true, landed: landed > 0.5, bright: darkInk }} style:--veil={backdrop(look)}>
-  <canvas bind:this={canvas} class={["view", { fading, blank: !painted }]} aria-hidden="true"></canvas>
+<main class={{ sky: true, raw: clock === 0, landed: landed > 0.5, bright: ink }} style:--veil={veil}>
+  <canvas
+    bind:this={canvas}
+    class={["view", { fading, blank: !painted }]}
+    ontransitionend={() => (firstSun = null)}
+    aria-hidden="true"
+  ></canvas>
   {#if noGl}
     <canvas class="flat" bind:this={flat} width="600" height="600" aria-hidden="true"></canvas>
   {/if}
@@ -1381,11 +1403,13 @@
 
   {#if phase === "asking"}
     <div class="low" role="status">
+      {@render notice()}
       <i class="bar" style:--p={progress}></i>
       <p class="say">{t("loading.message")}</p>
     </div>
   {:else if phase === "failed"}
     <div class="low failed" role="alert">
+      {@render notice()}
       <h2>{soft(t(again ? "failed.again" : "failed.title"))}</h2>
       <p>{soft(t("failed.body"))}</p>
       <button class="main" onclick={() => place && void openSky(place)}>{t("failed.retry")}</button>
@@ -1404,8 +1428,13 @@
   {:else if fate && here && !empty && landed <= 0.02}
     <div class="low">
       {#if paused}
-        <p class="say">{soft(layer)}</p>
-        <p class="facts">{t("meter.air", { temp: signed(here.t, 0), humidity: Math.round(here.rh) })}</p>
+        <div class="swap">
+          {@render notice()}
+          <div class="words">
+            <p class="say">{soft(layer)}</p>
+            <p class="facts">{t("meter.air", { temp: signed(here.t, 0), humidity: Math.round(here.rh) })}</p>
+          </div>
+        </div>
         <div class="more both">
           {@render boxLink()}
           <button class="hold" onclick={finish} disabled={!grown}>
@@ -1413,6 +1442,8 @@
             {t("falling.finish")}
           </button>
         </div>
+      {:else if toast}
+        {@render notice()}
       {:else if told}
         <p class="say told">{soft(told)}</p>
       {/if}
@@ -1439,6 +1470,7 @@
     </div>
   {/if}
   <p class="sr" aria-live="polite">{spoken}</p>
+  <p class="sr" role="status">{choosing ? "" : (toast?.text ?? "")}</p>
 
   <!-- 落ちる道のり。ふつうのスクロールが、そのまま高度になる -->
   <div class="fall" style:height="calc({run}px + 100lvh)"></div>
@@ -1450,13 +1482,20 @@
       style:opacity={smooth(0.72, 0.98, landed)}
       style:visibility={landed > 0.7 && painted && (grown || empty) ? "visible" : "hidden"}
     >
-      <div class="block" bind:this={block}>
-        <h2>
-          {soft(
-            empty ? t("letter.title.none", { place: placeName, month: lastDay.month, day: lastDay.day }) : said.title,
-          )}
-        </h2>
-        {#if whole && said.body[0]}<p class="why">{soft(said.body[0])}</p>{/if}
+      <div class={["block", { asking: toast?.link }]} bind:this={block}>
+        <div class="swap">
+          {#if landed > 0.5 && !toast?.link}{@render notice()}{/if}
+          <div class="words">
+            <h2>
+              {soft(
+                empty
+                  ? t("letter.title.none", { place: placeName, month: lastDay.month, day: lastDay.day })
+                  : said.title,
+              )}
+            </h2>
+            {#if whole && said.body[0]}<p class="why">{soft(said.body[0])}</p>{/if}
+          </div>
+        </div>
         {#if whole}
           <div class="two">
             <button aria-pressed={kept} disabled={!grown} onclick={() => void keepIt()}>
@@ -1480,6 +1519,7 @@
         {/if}
         <p class="more">{@render boxLink()}</p>
       </div>
+      {#if toast?.link}{@render notice()}{/if}
     </section>
   {/if}
 </main>
@@ -1493,7 +1533,10 @@
   <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4.2 6 8.2 10 4.2" /></svg>
 {/snippet}
 
-{#if !choosing}<Toast note={toast} onclose={() => (toast = null)} />{/if}
+<!-- 通知は、説明の文のある所に、その文と入れ替えて出す。結晶にもボタンにも重ならない -->
+{#snippet notice()}
+  {#if toast && !choosing}<Toast note={toast} onclose={() => (toast = null)} />{/if}
+{/snippet}
 
 <Chooser
   open={choosing}

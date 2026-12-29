@@ -107,9 +107,9 @@ const byte = (x: number): number => {
 };
 export const css = (c: Rgb): string => `rgb(${byte(c[0])} ${byte(c[1])} ${byte(c[2])})`;
 
-/** 空を描く前と、描けない端末で見せる空。下の字が読めるように、昼と朝夕は地平から下を明るくする */
+/** 空を描く前と、描けない端末で見せる空。下の字が読めるように、濃い字を載せる時刻（inkIsDark）だけ、地平から下を明るくする */
 export const backdrop = (l: Look): string => {
-  const low = l.dark > 0.75 ? l.mid : mixed(l, { ...l, mid: l.top }, 0.72).mid;
+  const low = l.dark > 0.56 ? l.mid : mixed(l, { ...l, mid: l.top }, 0.72).mid;
   return `linear-gradient(${css(l.zen)}, ${css(l.mid)} 26%, ${css(low)} 42%)`;
 };
 /** 上に淡い字を載せる一枚の背景。下まで、字が読める暗さに保つ */

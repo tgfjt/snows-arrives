@@ -73,6 +73,14 @@ button:disabled {
   --low: #0a1826;
   --on: #ffffff;
 }
+/* アプリが動き始める前。pages/index.svelte の短い処理が、時刻に合う色を決めている */
+.sky.raw,
+.sky.raw::before {
+  background: var(--open, var(--veil));
+}
+:root[data-ink="light"] .sky.raw {
+  --low: #f4f8fc;
+}
 .sky button svg {
   fill: none;
   stroke: currentColor;
@@ -304,11 +312,11 @@ h1 {
 }
 /* 動きを減らす設定で、着地の動きの代わりに画面をなじませる */
 .view {
-  transition: opacity 0.3s;
+  transition: opacity 0.4s;
 }
 /* 最初の一枚が描けるまで、下の空の色を見せておく */
 .view.blank {
-  visibility: hidden;
+  opacity: 0;
 }
 .view.fading {
   opacity: 0;
@@ -422,36 +430,42 @@ h1 {
 }
 
 /* ---- 知らせ ---- */
-/* 場所、日時、音のボタンを隠さないように、そのすぐ下に出す */
-.stand {
-  position: fixed;
-  z-index: 6;
-  top: calc(max(12px, env(safe-area-inset-top)) + 96px);
-  left: calc(var(--edge) - 8px);
-  right: calc(var(--edge) - 8px);
-  max-width: 420px;
+/* 説明の文と同じ所に重ねて置き、出ているあいだは文を隠す */
+.swap {
+  display: grid;
+}
+.swap > * {
+  grid-area: 1 / 1;
+  align-self: end;
+}
+.toast + .words,
+.block.asking {
+  visibility: hidden;
 }
 .toast {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  min-height: 56px;
-  padding: 12px 16px;
+  position: relative;
+  max-width: 420px;
+  padding: 11px 16px;
   border-radius: 12px;
   font-size: 16px;
   font-weight: 500;
   line-height: 1.6;
-  word-break: keep-all;
   overflow-wrap: anywhere;
   color: #0a1826;
   background: #f4f8fc;
+}
+.toast span > span,
+.toast p > span {
+  display: inline-block;
+}
+.toast.fresh {
   animation: rise 0.35s cubic-bezier(0.2, 0.9, 0.25, 1);
 }
-.toast button {
-  min-height: 44px;
-  font-weight: 500;
-  white-space: nowrap;
+.toast + .bar {
+  margin-top: 21px;
+}
+.toast + h2 {
+  margin-top: 16px;
 }
 .toast .capsule {
   min-height: 44px;
@@ -460,10 +474,15 @@ h1 {
   background: #0a1826;
   color: #f4f8fc;
 }
+/* リンクを写してもらうあいだは、結末の文とボタンに替わって出る */
 .toast:has(input) {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
   display: grid;
   gap: 12px;
-  padding: 18px 20px;
+  padding: 16px;
 }
 .toast label {
   display: grid;
@@ -482,7 +501,7 @@ h1 {
 }
 @keyframes rise {
   from {
-    transform: translateY(-14px);
+    transform: translateY(10px);
     opacity: 0;
   }
 }

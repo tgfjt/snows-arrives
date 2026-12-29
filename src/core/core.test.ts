@@ -8,7 +8,8 @@ import { cellAt, fold } from "./lattice.ts";
 import { growsAt, metres, degrees, layerLine, round, shapeOf, story } from "./letter.ts";
 import { pack, unpack } from "./code.ts";
 import { sunAltitude } from "./sun.ts";
-import { inkIsDark, lookAt, luminance } from "./look.ts";
+import { backdrop, inkIsDark, lookAt, luminance } from "./look.ts";
+import { opening } from "./opening.ts";
 import { nextPeriod, periodsOf } from "./periods.ts";
 import { Descent, drift, facing, pace, pixelsPerMetre, restSpeed } from "../ui/descent.ts";
 import { pitch, scoreOf } from "../sound/score.ts";
@@ -534,5 +535,77 @@ describe("楽譜", () => {
   });
   it("雪の生まれない空は無音", () => {
     expect(scoreOf(fateOf(clear))).toEqual([]);
+  });
+});
+
+const store = (key: string, v?: string) => ({ getItem: (k: string) => (k === key ? (v ?? null) : null) });
+const nums = (s: string) => (s.match(/\d+/g) ?? []).map(Number);
+const near = (got: number, unix: number, lat: number, lon: number) =>
+  expect(Math.abs(got - Math.min(11, Math.max(-11, sunAltitude(unix, lat, lon))))).toBeLessThanOrEqual(0.26);
+/** HTML の先頭の処理を、ブラウザーの代わりの物を渡して動かす */
+const run = (o: { hash?: string; local?: string; opened?: string; session?: string; now: number }) => {
+  const data: Record<string, string> = {};
+  let open = "";
+  class Fixed extends Date {
+    static override now() {
+      return o.now * 1000;
+    }
+    override getTimezoneOffset() {
+      return -540;
+    }
+  }
+  // eslint-disable-next-line typescript/no-unsafe-call -- HTML に書く処理そのものを試す
+  new Function("document", "location", "localStorage", "sessionStorage", "Date", opening())(
+    { documentElement: { dataset: data, style: { setProperty: (_: string, v: string) => (open = v) } } },
+    { hash: o.hash ?? "" },
+    { getItem: (k: string) => (k === "place" ? o.local : k === "opened" ? o.opened : null) ?? null },
+    store("return", o.session),
+    Fixed,
+  );
+  return { sun: Number(data.sun), light: data.ink === "light", open };
+};
+describe("開いた直後の空", () => {
+  const day = Date.UTC(2026, 11, 25) / 1000;
+
+  it("どの時刻でも、アプリと同じ太陽の高さになる", () => {
+    for (let h = 0; h < 24; h += 0.25) {
+      const now = day + h * 3600;
+      const got = run({ now });
+      near(got.sun, now, 35.69, 139.75);
+      expect(got.light).toBe(!inkIsDark(got.sun));
+      // 読み込み中の字が、下の空の上で読める
+      const [r, g, b] = nums(got.open)
+        .slice(-4, -1)
+        .map((v) => (v / 255) ** 2.2);
+      const back = luminance([r, g, b]);
+      expect(got.light ? 1 / (back + 0.05) : (back + 0.05) / 0.06).toBeGreaterThan(4.5);
+      expect(nums(got.open)).toEqual(nums(backdrop(lookAt(got.sun))));
+      const paris = { name: "パリ", lat: 48.86, lon: 2.35, tz: "Europe/Paris" };
+      near(run({ now, local: JSON.stringify(paris) }).sun, now, 48.86, 2.35);
+    }
+  });
+  it("前に始まった時刻がまだ来ていなければ、その時刻の色になる", () => {
+    const now = day + 3 * 3600;
+    const spot = { lat: 35.69, lon: 139.75 };
+    const opened = (time: number) => JSON.stringify({ ...spot, time });
+    near(run({ now, opened: opened(now + 9 * 3600) }).sun, now + 9 * 3600, 35.69, 139.75);
+    near(run({ now, opened: opened(now - 7 * 3600) }).sun, now, 35.69, 139.75);
+    const other = JSON.stringify({ lat: 43.06, lon: 141.35 });
+    near(run({ now, opened: opened(now + 9 * 3600), local: other }).sun, now, 43.06, 141.35);
+  });
+  it("リンクと、一覧へ移る前の空では、その日時の色になる", () => {
+    const sky = { name: "札幌", lat: 43.06, lon: 141.35, ground: 20, offset: 540, time: day + 7.5 * 3600 };
+    const levels = [
+      { p: 500, h: 5000, t: -30, rh: 80 },
+      { p: 900, h: 900, t: -5, rh: 90 },
+    ];
+    const code = pack({ sky: { ...sky, levels }, seed: 3 });
+    const now = day + 15 * 3600;
+    near(run({ now, hash: `#s=${code}` }).sun, sky.time, 43.06, 141.35);
+    near(run({ now, hash: `#k=${code}` }).sun, sky.time, 43.06, 141.35);
+    near(run({ now, session: JSON.stringify({ hash: `#k=${code}` }) }).sun, sky.time, 43.06, 141.35);
+    const back = { hash: "", place: { lat: 43.06, lon: 141.35 }, hour: day / 3600 + 2 };
+    near(run({ now, session: JSON.stringify(back) }).sun, day + 7200, 43.06, 141.35);
+    near(run({ now, hash: "#s=こわれた", local: "{" }).sun, now, 35.69, 139.75);
   });
 });
