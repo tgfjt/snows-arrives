@@ -713,6 +713,45 @@ const walks = {
     ok(/\d\d時\d\d分/.test(await p.locator("li small").first().innerText()), "時刻が 2 けたでない");
     await look("一覧");
     await t.shot(p, "box-torn");
+    // 横長で、1 枚から 4 枚のとき
+    for (const n of [4, 3, 2, 1]) {
+      for (const [w, h] of [
+        [568, 320],
+        [640, 360],
+        [667, 375],
+        [700, 375],
+        [768, 375],
+        [844, 390],
+        [932, 430],
+      ]) {
+        await p.setViewportSize({ width: w, height: h });
+        await p.waitForTimeout(150);
+        for (const s of await torn(p)) t.fail(`一覧 ${n} 枚 ${w}x${h}: ${s}`);
+        ok(
+          await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          `${n} 枚 ${w}x${h} 横にはみ出す`,
+        );
+      }
+      await p.evaluate(
+        () =>
+          new Promise((done) => {
+            indexedDB.open("snows-arrives").onsuccess = ({ target }) => {
+              const all = target.result.transaction("specimens", "readwrite").objectStore("specimens");
+              all.getAllKeys().onsuccess = (e) => {
+                all.delete(e.target.result[0]);
+                setTimeout(done, 200);
+              };
+            };
+          }),
+      );
+      if (n > 1) {
+        await p.reload();
+        await p
+          .locator("li a")
+          .nth(n - 2)
+          .waitFor();
+      }
+    }
   },
   async 場所を選ぶ(t) {
     const p = await t.open({});

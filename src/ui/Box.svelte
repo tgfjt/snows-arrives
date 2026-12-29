@@ -235,11 +235,20 @@
   .few {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
   }
-  @media (max-height: 480px) and (min-width: 480px) {
+  /* 背の低い画面で、1 枚か 2 枚のときは、文を結晶の右に置く。幅が狭ければ、1 枚のときだけ */
+  @media (max-height: 480px) and (min-width: 768px) {
     .few {
       grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
     }
     .few a {
+      display: grid;
+      grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
+      gap: 18px;
+      align-items: center;
+    }
+  }
+  @media (max-height: 480px) and (min-width: 480px) and (max-width: 767px) {
+    .few li:only-child a {
       display: grid;
       grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
       gap: 18px;
