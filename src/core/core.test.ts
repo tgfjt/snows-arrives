@@ -20,6 +20,7 @@ import ja from "../text/ja.json";
 import { SLOTS } from "../text/index.ts";
 import { nearestTown, parseCoords, placeFromClock, plain } from "../data/places.ts";
 import { fromApi, HOURS, PRESSURES, toHours } from "../data/source.ts";
+import { FIELD, SCENE, SKY } from "../render/glsl.ts";
 import { hourWord } from "../ui/time.ts";
 
 /** 高度 0〜10km、気温減率 6.5K/km の空。humid の高さだけ湿っている */
@@ -607,5 +608,22 @@ describe("開いた直後の空", () => {
     const back = { hash: "", place: { lat: 43.06, lon: 141.35 }, hour: day / 3600 + 2 };
     near(run({ now, session: JSON.stringify(back) }).sun, day + 7200, 43.06, 141.35);
     near(run({ now, hash: "#s=こわれた", local: "{" }).sun, now, 35.69, 139.75);
+  });
+});
+
+describe("シェーダー", () => {
+  // GPU ごとに結果が違う書きかたをすると、空や山に区画の境界線が出る
+  it("GPU まかせの計算を使わない", () => {
+    for (const source of [FIELD, SKY, SCENE]) {
+      expect(source).toContain("precision highp int;");
+      expect(source).not.toMatch(/smoothstep\(/);
+      expect(source).not.toMatch(/pow\([^(),]*,2\.\)/);
+    }
+  });
+  it("模様の元の値は整数で計算する", () => {
+    for (const source of [SKY, SCENE]) {
+      expect(source).toMatch(/float at\(ivec2 p\)\{uvec2/);
+      expect(source).toContain("float h1(vec2 p){return at(");
+    }
   });
 });
